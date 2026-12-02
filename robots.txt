@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /embed/
+Disallow: /*?edit=
+
+Sitemap: https://bball.kansasmediarankings.com/sitemap.xml
