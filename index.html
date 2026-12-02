@@ -78,7 +78,9 @@ button{cursor:pointer}
 .navmenu a:hover{background:#F1F2F3;color:var(--ink-2)}
 .navmenu a.on{color:var(--ink-2);font-weight:600}
 /* ---------- fan pages: scoreboards, teams, standings ---------- */
-body.bpage .sample,body.bpage .strip,body.bpage .gtabs,body.bpage main.gc,body.bpage #start,body.bpage .navtools{display:none!important}
+body.bpage .sample,body.bpage .strip,body.bpage .gtabs,body.bpage main.gc,body.bpage #start,body.bpage:not(.scorer) .navtools{display:none!important}
+body.scorer .navtools .abtns{display:flex!important}
+body.viewer.scorer #sync{display:inline!important}
 .board{box-sizing:border-box;width:100%;max-width:1280px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:16px}
 .fan-hd{border-radius:14px;box-shadow:0 1px 2px rgba(18,18,19,.06);padding:20px 26px}
 .fan-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -3384,7 +3386,8 @@ async function startViewer(id){
   try {
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-`;
     const [appM, fs] = await Promise.all([import(base + 'app.js'), import(base + 'firestore.js')]);
-    fsM = fs; fsdb = fs.getFirestore(appM.initializeApp(firebaseConfig));
+    const app = appM.initializeApp(firebaseConfig);
+    fsM = fs; fsdb = fs.getFirestore(app); scorerTools(appM, app);
   } catch (e) { return viewerMessage('Can’t reach the live game. Check your connection and reload.'); }
   const gone = () => viewerMessage('This game isn’t being shared right now.');
   fsM.onSnapshot(fsM.doc(fsdb, COLL, id), snap => {
@@ -4334,6 +4337,26 @@ function lgTabs(){
 }
 
 /* ---------- the pages ---------- */
+// On a scorer's device the second bar keeps its tools on every page, as on the football site: Synced (who is signed
+// in), Share, Games, Setup, Export, and All Games for the admin. Each opens the tracker with that window.
+function scorerDevice(){ try { return localStorage.getItem('hoops.scorer') === '1'; } catch (e) { return false; } }
+async function scorerTools(appM, app){
+  if (!scorerDevice() || EMBEDDED) return;
+  document.body.classList.add('scorer');
+  const box = document.querySelector('.navtools .abtns'), syncEl = $('#sync');
+  const links = admin => [['share', 'Share'], ['games', 'Games'], ...(admin ? [['others', 'All Games']] : []), ['setup', 'Setup'], ['export', 'Export']]
+    .map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
+  if (box) box.innerHTML = links(false);
+  try {
+    const authM = await import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-auth.js`);
+    const auth = await authFor(authM, app);
+    authM.onAuthStateChanged(auth, user => {
+      if (syncEl) syncEl.innerHTML = user ? `<a class="abtn syncbtn ok" href="./" title="Signed in as ${esc(user.email || '')}"><i></i>Synced</a>`
+        : `<a class="abtn syncbtn" href="./?open=games"><i></i>Sign in to sync</a>`;
+      if (box) box.innerHTML = links(!!user && user.uid === ADMIN_UID);
+    });
+  } catch (e) {}
+}
 async function startFan(){
   ui.viewer = true; document.body.classList.add('viewer', 'bpage');
   $('#board').hidden = false;
@@ -4341,7 +4364,8 @@ async function startFan(){
   try {
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-`;
     const [appM, fsM] = await Promise.all([import(base + 'app.js'), import(base + 'firestore.js')]);
-    const fsdb = fsM.getFirestore(appM.initializeApp(firebaseConfig));
+    const app = appM.initializeApp(firebaseConfig), fsdb = fsM.getFirestore(app);
+    scorerTools(appM, app);
     fsM.onSnapshot(fsM.query(fsM.collection(fsdb, COLL), fsM.where('public', '==', true)), snap => {
       const next = {};
       snap.forEach(d => { const v = d.data(); if (v.deleted || (v.kind && v.kind !== 'game') || !v.json) return; try { const x = JSON.parse(v.json); x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
@@ -4695,6 +4719,14 @@ else {
   const EDIT_ID = new URLSearchParams(location.search).get('edit');
   g = (EDIT_ID && db.games[EDIT_ID]) || db.games[db.cur] || Object.values(db.games)[0];
   if (EDIT_ID){ history.replaceState(null, '', location.pathname); if (db.games[EDIT_ID]) ui.pinned = 'edit'; }
+  // ?open=games (from another page's bar): that window, once the page is up (All Games waits for the sign-in)
+  const OPEN = new URLSearchParams(location.search).get('open');
+  if (['games', 'setup', 'share', 'export', 'others'].includes(OPEN)){
+    history.replaceState(null, '', location.pathname);
+    let tries = 0;
+    const go = () => { if (OPEN === 'others' && !sync.user && tries++ < 30) return setTimeout(go, 500); openDialog(OPEN); };
+    setTimeout(go, 50);
+  }
   if (!g){ g = sampleGame(); db.games.sample = g; }
   ui.start = !EDIT_ID && idleGame(g);
   setCurrent();
