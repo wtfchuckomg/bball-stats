@@ -3388,11 +3388,13 @@ async function startViewer(id){
     const [appM, fs] = await Promise.all([import(base + 'app.js'), import(base + 'firestore.js')]);
     const app = appM.initializeApp(firebaseConfig);
     fsM = fs; fsdb = fs.getFirestore(app); scorerTools(appM, app);
+    // On a scorer's device, sign in first: the admin can watch a game that isn't shared, and a scorer his own.
+    if (scorerDevice()) viewer.user = await firstUser(app);
   } catch (e) { return viewerMessage('Can’t reach the live game. Check your connection and reload.'); }
   const gone = () => viewerMessage('This game isn’t being shared right now.');
   fsM.onSnapshot(fsM.doc(fsdb, COLL, id), snap => {
-    const d = snap.exists() ? snap.data() : null;
-    if (!d || d.deleted || !d.public) return gone();
+    const d = snap.exists() ? snap.data() : null, u = viewer.user;
+    if (!d || d.deleted || (!d.public && !(u && (u.uid === ADMIN_UID || u.uid === d.owner)))) return gone();
     let game; try { game = JSON.parse(d.json); } catch (e) { return; }
     g = game; $('#tabs').hidden = false;
     refresh(); viewerTools(id);
@@ -4340,6 +4342,17 @@ function lgTabs(){
 // On a scorer's device the second bar keeps its tools on every page, as on the football site: Synced (who is signed
 // in), Share, Games, Setup, Export, and All Games for the admin. Each opens the tracker with that window.
 function scorerDevice(){ try { return localStorage.getItem('hoops.scorer') === '1'; } catch (e) { return false; } }
+const viewer = {user:null};
+// The signed-in user on this page, once sign-in has said who it is (or nobody, after 8 seconds).
+function appAuth(app){
+  return app._kmsAuth || (app._kmsAuth = import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-auth.js`).then(async authM => ({authM, auth:await authFor(authM, app)})));
+}
+async function firstUser(app){
+  try {
+    const {authM, auth} = await appAuth(app);
+    return await new Promise(res => { const t = setTimeout(() => res(null), 8000); const off = authM.onAuthStateChanged(auth, u => { clearTimeout(t); off(); res(u); }); });
+  } catch (e) { return null; }
+}
 async function scorerTools(appM, app){
   if (!scorerDevice() || EMBEDDED) return;
   document.body.classList.add('scorer');
@@ -4348,8 +4361,7 @@ async function scorerTools(appM, app){
     .map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
   if (box) box.innerHTML = links(false);
   try {
-    const authM = await import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-auth.js`);
-    const auth = await authFor(authM, app);
+    const {authM, auth} = await appAuth(app);
     authM.onAuthStateChanged(auth, user => {
       if (syncEl) syncEl.innerHTML = user ? `<a class="abtn syncbtn ok" href="./" title="Signed in as ${esc(user.email || '')}"><i></i>Synced</a>`
         : `<a class="abtn syncbtn" href="./?open=games"><i></i>Sign in to sync</a>`;
