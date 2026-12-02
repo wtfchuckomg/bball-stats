@@ -853,8 +853,11 @@ function rulesOf(game){
   const s = (game && game.set) || {}, fmt = ['h', 'wc'].includes(s.fmt) ? s.fmt : 'q', f = FORMATS[fmt];
   const num = (v, d) => +v > 0 ? +v : d;
   return {fmt, n:f.n, per:num(s.per, f.per), ot:num(s.ot, f.ot), bonus:f.bonus, bonus2:f.bonus2, tos:f.tos, otTo:f.otTo || 'f', carry:!!f.carry, college:!!f.college,
-    sex:s.sex === 'g' || fmt === 'wc' ? 'g' : 'b'};
+    sex:s.sex === 'g' || fmt === 'wc' || (!s.sex && girlsNamed(game)) ? 'g' : 'b'};
 }
+// A game set up before the Boys/Girls choice, with both schools typed "Free State (G)" or "… Girls": a girls game.
+const GIRLS_TAG = /\s*(\((g|gb|girls?|w)\)|\bgirls?\b|\blady\b|\bladies\b)\s*/i;
+const girlsNamed = x => !!(x && x.teams && x.teams.A && x.teams.H && GIRLS_TAG.test(x.teams.A.name || '') && GIRLS_TAG.test(x.teams.H.name || ''));
 // Boys and girls basketball are separate everywhere: games, scoreboards, standings, records and saved rosters.
 const SEX_NAME = {b:'Boys', g:'Girls'};
 const sexOf = x => rulesOf(x).sex;
@@ -4214,7 +4217,8 @@ function schoolAliases(){
   });
 }
 const schoolOf = name => {
-  const k = logoSlug(String(name || '').replace(/\s+(high school|hs)$/i, ''));
+  // "Free State (G)", "Derby Girls", "Andover (B)": the tag says boys or girls, not which school
+  const k = logoSlug(String(name || '').replace(/\s*\((g|b|gb|bb|girls?|boys?|w|m)\)\s*$/i, '').replace(/\s+(girls?|boys?|lady \w+)$/i, '').replace(/\s+(high school|hs)$/i, ''));
   return SCHOOL_KEY[k] || null;
 };
 // A school as a team for its logo: the saved team's colors and short name when there is one.
