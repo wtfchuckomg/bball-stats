@@ -3727,7 +3727,9 @@ const STATS_LOGOS = 'https://stats.kansasmediarankings.com/logos/';
 function logoUrls(team){
   if (!team) return [];
   if (team.logo === '-') return [];   // a school with no logo anywhere: its monogram
-  const keys = [logoSlug(team.logo), logoSlug(team.name), logoSlug(team.abbr)].filter(Boolean), out = [];
+  // "Free State (G)": the school's logo, matched without the boys/girls tag
+  const sch = typeof schoolOf === 'function' ? schoolOf(team.name) : null, schTeam = sch && SCHOOLS[sch];
+  const keys = [logoSlug(team.logo), logoSlug(team.name), schTeam ? logoSlug(schTeam.logo || sch) : '', sch ? logoSlug(sch) : '', logoSlug(team.abbr)].filter(Boolean), out = [];
   keys.forEach(k => { if (LOGO_MAP[k]) out.push(LOGO_MAP[k]); });
   if (logoLib.list){
     const want = new Set(keys);
