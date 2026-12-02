@@ -926,6 +926,9 @@ function replay(g, upto = g.plays.length){
     if (pl.pf >= 5){ pl.dq = 'fouled out'; return `, ${ord(pl.pf)} foul, fouls out`; }
     return '';
   };
+  // A missed shot still in the air (nobody rebounded it) when a held ball or a loose-ball foul stops play: the team
+  // that gets the ball is credited with a team rebound, the stat crews' rule.
+  const looseReb = s => { if (!st.lastMiss || !s) return ''; const off = rebound(s, 'team', st.lastMiss === s ? 'o' : 'd'); return `. ${T[s].abbr} team ${off ? 'offensive' : 'defensive'} rebound`; };
   const PAINT = ['layup', 'dunk', 'putback', 'tip-in', 'reverse layup', 'alley-oop', 'hook', 'jam'];
   const arrowTxt = () => st.arrow ? ` (arrow now ${T[st.arrow].abbr})` : '';
   for (let i = 0; i < upto && i < g.plays.length; i++){
@@ -955,7 +958,7 @@ function replay(g, upto = g.plays.length){
           e.text = `${who} misses ${what}`;
           if (p.blk){ bump(p.blk.s, p.blk.n, 'blk'); e.text += `, blocked by ${name(p.blk.s, p.blk.n)}`; e.tags.push(['good', 'Block']); }
           else if (p.blocked) e.text += ', blocked';
-          st.lastMiss = p.s; st.poss = null;
+          st.lastMiss = p.s; st.poss = null; st.missBy = {s:p.s, n:String(p.n)};
         }
         if (p.foul){
           const dq = foul(p.foul.s, p.foul.n, 'p');
@@ -1011,6 +1014,9 @@ function replay(g, upto = g.plays.length){
       }
       case 'foul': {
         const kind = p.kind || 'p';
+        // a foul on the rebound: the fouled team's ball (not a shooting foul typed on its own line, on the shooter)
+        const onShooter = p.how === 'shooting' || (p.on && st.missBy && p.on.s === st.missBy.s && String(p.on.n) === st.missBy.n);
+        const lr = kind !== 't' && kind !== 'o' && !p.dbl && !onShooter ? looseReb(other(p.s)) : '';
         const dq = foul(p.s, p.n, kind);
         const who = p.n === 'team' ? `${T[p.s].abbr} bench` : name(p.s, p.n);
         const what = kind === 't' ? 'technical foul' : kind === 'o' ? 'offensive foul' : kind === 'f' ? 'flagrant foul' : kind === 'f1' ? 'flagrant 1 foul' : kind === 'f2' ? 'flagrant 2 foul'
@@ -1018,7 +1024,7 @@ function replay(g, upto = g.plays.length){
         e.text = `${who} ${p.dbl ? 'double ' : ''}${what}${p.on ? ` on ${name(p.on.s, p.on.n)}` : ''}${dq}`;
         if (kind === 'o'){ bump(p.s, p.n, 'to'); e.text += ' (turnover)'; e.tags.push(['to', 'Turnover']); st.poss = other(p.s); st.pot = other(p.s); st.scp = null; }
         const b = bonusOf(p.s);
-        e.text += ` · ${T[p.s].abbr} team foul ${st.fouls[p.s]}${b ? ', ' + b : ''}`;
+        e.text += ` · ${T[p.s].abbr} team foul ${st.fouls[p.s]}${b ? ', ' + b : ''}${lr}`;
         e.tags.push(['flag', b ? 'Bonus' : 'Foul']);
         if (dq) e.tags.push(['to', p.dq === 'ejected' || /eject/.test(dq) ? 'Ejected' : 'Fouled out']);
         st.lastMiss = null;
@@ -1047,8 +1053,8 @@ function replay(g, upto = g.plays.length){
       case 'poss': st.poss = p.s; if (st.periodStart) st.arrow = other(p.s); e.text = `${T[p.s].abbr} ball${st.periodStart ? ` to start the ${perLong(st.per, ru)}${arrowTxt()}` : ''}`; e.tags.push(['info', 'Possession']); break;
       case 'arrow': st.arrow = p.s; e.text = `Possession arrow set to ${T[p.s].abbr}`; e.tags.push(['info', 'Arrow']); break;
       case 'held': {
-        if (p.s){ st.poss = p.s; st.arrow = other(p.s); e.text = `Held ball, ${T[p.s].abbr} ball${arrowTxt()}`; }
-        else if (st.arrow){ st.poss = st.arrow; st.arrow = other(st.arrow); e.text = `Held ball, ${T[st.poss].abbr} ball on the arrow${arrowTxt()}`; }
+        if (p.s){ st.arrow = other(p.s); e.text = `Held ball, ${T[p.s].abbr} ball${arrowTxt()}${looseReb(p.s)}`; st.poss = p.s; }
+        else if (st.arrow){ const to = st.arrow; st.arrow = other(to); e.text = `Held ball, ${T[to].abbr} ball on the arrow${arrowTxt()}${looseReb(to)}`; st.poss = to; }
         else e.text = 'Held ball (no arrow set yet: type jump, or arrow, with the team)';
         e.tags.push(['info', 'Held ball']); st.lastMiss = null;
         break;
@@ -1152,7 +1158,7 @@ CONNECT.delete('off');
 const END_WORDS = ['eoq', 'eop', 'endq', 'endp', 'end', 'half', 'halftime', 'eoh', 'endofquarter', 'endofhalf', 'endquarter', 'endhalf', 'buzzer'];
 const UNDO_WORDS = ['undo', 'oops', 'back'];
 // Two- and three-word phrases become one token before parsing.
-const PHRASES = [[/\bdouble (?:personal )?fouls?\b/g, 'doublefoul'], [/\bdouble tech(?:nical)?s?(?: fouls?)?\b/g, 'doubletech'],
+const PHRASES = [[/\bdouble (?:personal )?fouls?\b/g, 'doublefoul'], [/\b(?:player|team)[ -]?control(?: fouls?)?\b/g, 'charge'], [/\bdouble tech(?:nical)?s?(?: fouls?)?\b/g, 'doubletech'],
   [/\bflagrant[ -]?(?:1|one|i)\b/g, 'flagrant1'], [/\bflagrant[ -]?(?:2|two|ii)\b/g, 'flagrant2'],
   [/\boffensive (?:goal[ -]?tend(?:ing|ed)?|basket interference|interference)\b/g, 'offgt'], [/\bthrow[ -]?in(?: violation)?\b/g, 'throwin'],
   [/\b(?:1|one)[ -]?(?:and|&|n)[ -]?(?:1|one)\b/g, 'oneandone'], [/\bfree throws?\b/g, 'freethrow'], [/ft\s*(\d)\s*(?:of|\/|-)\s*(\d)\b/g, 'ft$1of$2'], [/\b(\d)\s*(?:of|\/)\s*(\d)\s*(?:from the line|at the line|free throws?|fts?)\b/g, 'ft$1of$2'],
