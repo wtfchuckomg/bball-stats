@@ -1,12 +1,16 @@
 rules_version = '2';
 
-// Kansas Media Stats Basketball — Firestore rules for the basketball's own Firebase project.
+// Kansas Media Stats Basketball — Firestore rules for the basketball's own Firebase project (bball-148e9).
 // Paste the whole file into Firebase console → Firestore Database → Rules, then Publish.
 //
 // The tracker (bball stats/index.html) keeps every game as one document in `hoops`, holding the
 // whole game as text, and each scorer's saved teams as `teams-<uid>`. Anyone signed in with Google
 // can keep games, and only the owner can change their own. A game the owner has shared
 // (public == true) can be read by anyone with its link and by the scoreboards, but never changed.
+//
+// The site's admin (Chuck, added 2026-12-01, as on the football site) can read every game, shared or
+// not, for the admin-only All Games list, and can correct one or put it on the scoreboards: update it
+// in place, leaving the owner as it was. Creating and deleting another scorer's game stays with them.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -15,18 +19,27 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function ownGame() {
-      return signedIn()
-        && request.resource.data.owner == request.auth.uid
-        && request.resource.data.json is string
+    function isAdmin() {
+      return signedIn() && request.auth.uid == 'NkXxYR0jTBRjhjRjYEpwAXvrHhl1';
+    }
+
+    function goodJson() {
+      return request.resource.data.json is string
         && request.resource.data.json.size() < 900000;
     }
 
     match /hoops/{gameId} {
       allow read: if (signedIn() && resource.data.owner == request.auth.uid)
-                  || resource.data.public == true;
-      allow create: if ownGame();
-      allow update: if ownGame() && resource.data.owner == request.auth.uid;
+                  || resource.data.public == true
+                  || isAdmin();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid && goodJson();
+      allow update: if (signedIn()
+                     && resource.data.owner == request.auth.uid
+                     && request.resource.data.owner == request.auth.uid
+                     && goodJson())
+                    || (isAdmin()
+                     && request.resource.data.owner == resource.data.owner
+                     && goodJson());
       allow delete: if signedIn() && resource.data.owner == request.auth.uid;
     }
 

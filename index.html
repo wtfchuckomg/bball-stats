@@ -108,6 +108,18 @@ body.bpage .sample,body.bpage .strip,body.bpage .gtabs,body.bpage main.gc,body.b
 .wp-sc span{font:500 12px/1.3 var(--sans);color:var(--muted)}
 .wp-clk{font:400 13px/1.3 var(--sans);color:var(--muted)}
 .wp-txt{grid-column:1/-1;margin:6px 0 0;font:400 13px/1.45 var(--sans);color:var(--ink)}
+.foreign{background:#FFF4E5;color:#8A5300;padding:8px 16px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;border-bottom:1px solid #F0DCC0}
+.foreign button{border:1px solid #D9A55A;background:#FFFFFF;color:#8A5300;border-radius:14px;padding:5px 12px;font:600 12px/1 var(--sans)}
+.foreign button.done{background:none}
+.sexsw{display:inline-flex;background:#EEEFF1;border-radius:26px;padding:4px}
+.sexsw a{border-radius:22px;padding:8px 14px;font:600 12px/1 var(--sans);color:var(--ink-2);text-decoration:none}
+.sexsw a.on{background:#FFFFFF;color:var(--red);box-shadow:0 1px 5px rgba(0,0,0,.16)}
+.fan-top>.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tp-sex{flex-basis:100%}
+.ms-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.ms-top .ms-hd{margin:0}
+.ms-top .sexsw a{padding:6px 10px;font-size:11px}
+.cur-tag.sx{color:var(--muted)}
 /* ---------- embed: no site bar, no menu, no tab bar; the host page has its own ---------- */
 .is-embed .sitebar,.is-embed .navbar,.is-embed .lgtabs,.is-embed .sample{display:none!important}
 .is-embed body{background:#FFFFFF;padding-bottom:0!important}
@@ -317,6 +329,7 @@ td.pf5{color:var(--bad);font-weight:700}
 .st-ls td:last-child{font-weight:700;color:var(--ink-2)}
 @media (max-width:640px){.st-ls{display:none}}
 .st-mid{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:150px;text-align:center}
+.st-sex{font:700 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .st-line1{display:flex;align-items:center;gap:6px;font:700 18px/1.25 var(--sans);color:var(--ink-2)}
 .st-clock{background:none;border:0;padding:0;font:inherit;color:inherit;font-variant-numeric:tabular-nums}
 body:not(.viewer) button.st-clock{border-bottom:1px dashed var(--line)}
@@ -598,6 +611,16 @@ dialog.fallback[open]{display:block;position:fixed;top:50%;left:50%;transform:tr
 .dlg-hd h2{margin:0;font:700 19px/1 var(--cond);text-transform:uppercase;color:var(--ink-2)}
 .dlg-bd{padding:14px 16px;display:flex;flex-direction:column;gap:14px}
 .dlg-ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--line-2)}
+/* Phones (the football site's fix, 2026-11-20, after Setup was "often cut off"): windows fill the screen that's actually
+   visible (dvh, not vh), the title and the Save/Cancel row stay put, and only what's between them scrolls. */
+@media (max-width:640px){
+  dialog#dlg[open]{width:100%;max-width:100%;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;inset:0;border-radius:0;
+    overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom)}
+  dialog#dlg.fallback[open]{top:0;left:0;transform:none}
+  dialog#dlg .dlg-hd{position:sticky;top:0;z-index:5;background:var(--card);padding-top:max(14px,env(safe-area-inset-top))}
+  dialog#dlg .dlg-ft{position:sticky;bottom:0;z-index:5;background:var(--card);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  html:has(dialog#dlg[open]){overflow:hidden}
+}
 .x{background:none;border:0;font-size:24px;line-height:1;color:var(--muted);padding:2px 6px}
 .teamset{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 84px 54px;gap:8px;align-items:end}
 @media (max-width:560px){.teamset{grid-template-columns:minmax(0,1fr) 84px 54px}.teamset>.fld:first-child{grid-column:1/-1}}
@@ -767,6 +790,7 @@ body.viewer .pl:hover{background:none}
   <span>This is a sample game with made-up teams and plays, so you can see how it works.</span>
   <button type="button" data-open="new">Start a real game</button>
 </div>
+<div class="foreign" id="foreign" hidden></div>
 <header class="strip" id="sb"></header>
 <nav class="gtabs" id="tabs" aria-label="Game sections">
   <div class="gtabs-in" role="tablist">
@@ -812,8 +836,17 @@ const FORMATS = {
 function rulesOf(game){
   const s = (game && game.set) || {}, fmt = ['h', 'wc'].includes(s.fmt) ? s.fmt : 'q', f = FORMATS[fmt];
   const num = (v, d) => +v > 0 ? +v : d;
-  return {fmt, n:f.n, per:num(s.per, f.per), ot:num(s.ot, f.ot), bonus:f.bonus, bonus2:f.bonus2, tos:f.tos, otTo:f.otTo || 'f', carry:!!f.carry, college:!!f.college};
+  return {fmt, n:f.n, per:num(s.per, f.per), ot:num(s.ot, f.ot), bonus:f.bonus, bonus2:f.bonus2, tos:f.tos, otTo:f.otTo || 'f', carry:!!f.carry, college:!!f.college,
+    sex:s.sex === 'g' || fmt === 'wc' ? 'g' : 'b'};
 }
+// Boys and girls basketball are separate everywhere: games, scoreboards, standings, records and saved rosters.
+const SEX_NAME = {b:'Boys', g:'Girls'};
+const sexOf = x => rulesOf(x).sex;
+function sexSeg(sex, id = 's-sex'){
+  return `<div class="fld"><span class="eyebrow">Boys or girls</span><div class="seg" id="${id}">${['b', 'g'].map(k => `<button type="button" data-sexpick="${k}" aria-pressed="${sex === k}">${SEX_NAME[k]}</button>`).join('')}</div></div>`;
+}
+const pickedSex = (id = 's-sex') => { const b = $(`#${id} [aria-pressed="true"]`); return b ? b.dataset.sexpick : 'b'; };
+
 const perName = (q, ru) => {
   const n = ru.n;
   if (q > n) return `OT${q - n > 1 ? ' ' + (q - n) : ''}`;
@@ -1625,7 +1658,7 @@ function renderBoard(){
   const l2 = st.final ? '' : st.poss ? `${ab(st.poss)} ball` : '';
   const l3 = st.final || !st.arrow ? '' : `Arrow: ${ab(st.arrow)}`;
   $('#sb').innerHTML = `<div class="strip-in">${side('A')}
-    <div class="st-mid"><div class="st-line1">${line1}</div>${l2 ? `<div class="st-sit">${esc(l2)}</div>` : ''}${l3 ? `<div class="st-sit st-arrow">${esc(l3)}</div>` : ''}${st.final ? stripLines() : ''}</div>
+    <div class="st-mid"><div class="st-sex">${SEX_NAME[sexOf(g)]}</div><div class="st-line1">${line1}</div>${l2 ? `<div class="st-sit">${esc(l2)}</div>` : ''}${l3 ? `<div class="st-sit st-arrow">${esc(l3)}</div>` : ''}${st.final ? stripLines() : ''}</div>
     ${side('H')}</div>`;
 }
 function stripLines(){
@@ -1851,7 +1884,7 @@ function openDialog(kind){
   if (signedOutLock() && (LOCKED_DLG.includes(kind) || (kind === 'setup' && !(g && g.sample)))){ toast('Sign in to keep stats'); kind = 'games'; }
   ui.dlg = kind; ui.confirm = null;
   dlg().innerHTML = kind === 'games' ? dlgGames() : kind === 'export' ? dlgExport() : kind === 'share' ? dlgShare() : kind === 'team' ? dlgTeam(ui.teamKey) : kind === 'filter' ? dlgFilter(ui.filterKind)
-    : kind === 'box' ? dlgBox(null) : kind === 'boxedit' ? dlgBox(g) : dlgSetup(kind === 'new');
+    : kind === 'box' ? dlgBox(null) : kind === 'boxedit' ? dlgBox(g) : kind === 'others' ? dlgOthers() : dlgSetup(kind === 'new');
   if (!dlg().hasAttribute('open')) showDialog();
 }
 function showDialog(){
@@ -1865,7 +1898,7 @@ function closeDialog(){
   d.classList.remove('fallback'); ui.dlg = null;
 }
 function dlgSetup(isNew){
-  const src = isNew ? {teams:{A:{name:'', mascot:'', abbr:'', color:'#1F4E9C', roster:{}, rec:''}, H:{name:'', mascot:'', abbr:'', color:'#B0151B', roster:{}, rec:''}}, set:{fmt:g && !g.sample ? rulesOf(g).fmt : 'q', per:g && !g.sample ? rulesOf(g).per : 8, ot:g && !g.sample ? rulesOf(g).ot : 4}} : g;
+  const src = isNew ? {teams:{A:{name:'', mascot:'', abbr:'', color:'#1F4E9C', roster:{}, rec:''}, H:{name:'', mascot:'', abbr:'', color:'#B0151B', roster:{}, rec:''}}, set:{sex:g && !g.sample ? rulesOf(g).sex : 'b', fmt:g && !g.sample ? rulesOf(g).fmt : 'q', per:g && !g.sample ? rulesOf(g).per : 8, ot:g && !g.sample ? rulesOf(g).ot : 4}} : g;
   const ru = rulesOf(src);
   const teamRow = (s, label) => `<div class="grp"><h3>${label}</h3><div class="teamset">
       <div class="fld"><label class="eyebrow" for="s-${s}-name">School</label><input class="inp" id="s-${s}-name" list="teamlib" autocomplete="off" value="${esc(src.teams[s].name)}" placeholder="${s === 'A' ? 'Visiting school' : 'Home school'}"></div>
@@ -1877,7 +1910,7 @@ function dlgSetup(isNew){
       <textarea class="inp" id="s-${s}-roster" rows="4" placeholder="3 Cole Brandt&#10;12 Mason Ortiz">${esc(rosterToText(src.teams[s].roster))}</textarea><div class="hint" id="s-${s}-lib"></div></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-starters">Starters, optional · numbers</label><input class="inp" id="s-${s}-starters" inputmode="numeric" autocomplete="off" value="${esc((src.teams[s].starters || []).join(' '))}" placeholder="3 11 12 15 23"></div></div>`;
   return `${dlgHead(isNew ? 'New game' : 'Game setup')}<div class="dlg-bd">${teamRow('A', 'Visitors')}${teamRow('H', 'Home')}
-    <div class="grp"><h3>Game</h3>
+    <div class="grp"><h3>Game</h3>${sexSeg(ru.sex)}
       <div class="fld"><span class="eyebrow">Periods</span><div class="seg" id="s-fmt">${[['q', 'Four quarters'], ['h', 'Two halves'], ['wc', 'Women’s college']].map(([m, l]) => `<button type="button" data-fmt="${m}" aria-pressed="${ru.fmt === m}">${l}</button>`).join('')}</div></div>
       <div class="row">
       <div class="fld"><label class="eyebrow" for="s-per">Minutes per period</label><input class="inp" id="s-per" inputmode="numeric" value="${ru.per}"></div>
@@ -1891,7 +1924,7 @@ const ruleHint = fmt => fmt === 'wc'
   ? 'Women’s college (NCAA and junior college): 10-minute quarters, 5-minute overtimes. Two shots from a team’s 5th foul of each quarter; fouls carry into overtime. Three 30-second and two full timeouts, one more 30 in each overtime. College games stay off the high school scoreboards, teams and standings.'
   : fmt === 'h'
   ? 'Halves: the bonus (one-and-one) at the 7th team foul of the half, two shots from the 10th. Five timeouts, one more in each overtime.'
-  : 'Kansas high school: 8-minute quarters, 4-minute overtimes. The bonus (two shots) at a team’s 5th foul of each quarter; fouls reset every quarter. Five timeouts, one more in each overtime.';
+  : 'Kansas high school: 8-minute quarters, 4-minute overtimes. The bonus (two shots) at a team’s 5th foul of each quarter; fouls reset every quarter, and overtime goes on from the 4th quarter’s count. Five timeouts, one more in each overtime.';
 function saveSetup(isNew){
   if (signedOutLock() && (isNew || !g.sample)) return lockedToast();
   const v = id => $('#' + id).value.trim();
@@ -1901,9 +1934,9 @@ function saveSetup(isNew){
       starters:[...new Set((v(`s-${s}-starters`).match(/\d+/g) || []).map(n => n === '00' ? n : String(+n)))]};
   };
   const fmtBtn = $('#s-fmt [aria-pressed="true"]'), fmt = fmtBtn ? fmtBtn.dataset.fmt : 'q';
-  const set = {fmt, per:clamp(parseInt(v('s-per')) || FORMATS[fmt].per, 1, 30), ot:clamp(parseInt(v('s-ot')) || 4, 1, 15)};
+  const set = {sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:clamp(parseInt(v('s-per')) || FORMATS[fmt].per, 1, 30), ot:clamp(parseInt(v('s-ot')) || 4, 1, 15)};
   const teams = {A:team('A', 'Visitors'), H:team('H', 'Home')};
-  const keptA = rememberTeam(teams.A), keptH = rememberTeam(teams.H);
+  const keptA = rememberTeam(teams.A, Date.now(), set.sex), keptH = rememberTeam(teams.H, Date.now(), set.sex);
   if (keptA || keptH) syncTeams();
   const date = /^\d{4}-\d\d-\d\d$/.test(v('s-date')) ? v('s-date') : ymd(new Date());
   if (isNew){ g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set, plays:[], clk:{s:set.per * 60, run:false, at:0}}; resetUi(); }
@@ -1913,10 +1946,10 @@ function saveSetup(isNew){
 function dlgGames(){
   const list = Object.values(db.games).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const items = list.map(x => { const r = replay(x);
-    return `<div class="gitem"><div><b>${esc(x.teams.A.abbr)} ${r.st.score.A} at ${esc(x.teams.H.abbr)} ${r.st.score.H}</b>${x.id === g.id ? '<span class="cur-tag">Open</span>' : ''}${x.sample ? '<span class="cur-tag" style="color:var(--flag-ink)">Sample</span>' : ''}
+    return `<div class="gitem"><div><b>${esc(x.teams.A.abbr)} ${r.st.score.A} at ${esc(x.teams.H.abbr)} ${r.st.score.H}</b><span class="cur-tag sx">${SEX_NAME[sexOf(x)]}</span>${x.id === g.id ? '<span class="cur-tag">Open</span>' : ''}${x.sample ? '<span class="cur-tag" style="color:var(--flag-ink)">Sample</span>' : ''}
       <div class="meta">${esc(x.teams.A.name)} at ${esc(x.teams.H.name)} · ${gameDay(x).toLocaleDateString()} · ${r.st.final ? 'Final' : perName(r.st.per, r.ru)} · ${x.box ? 'box score' : plural2(x.plays.length, 'play')}</div></div>
       <div class="acts">${x.id !== g.id ? `<button class="btn small" data-open-game="${x.id}">Open</button>` : ''}<button class="btn small danger" data-del-game="${x.id}">${ui.confirm === 'g:' + x.id ? 'Tap again' : 'Delete'}</button></div></div>`; }).join('');
-  return `${dlgHead('Games')}<div class="dlg-bd">${syncBlock()}<div class="grp"><h3>Games</h3><div class="glist">${items}</div></div>${teamsBlock()}
+  return `${dlgHead('Games')}<div class="dlg-bd">${syncBlock()}${isAdmin() ? '<div class="line"><button class="btn small" data-open="others">All Games (every scorer)</button></div>' : ''}<div class="grp"><h3>Games</h3><div class="glist">${items}</div></div>${teamsBlock()}
     <p class="hint">Every game is saved in this browser${sync.user ? ' and to your Google account' : ''}. Export makes a backup you can keep anywhere.</p></div>
     <div class="dlg-ft"><button class="btn" data-open="box">Enter a box score</button><button class="btn primary" data-open="new">New game</button></div>`;
 }
@@ -1938,7 +1971,7 @@ function dlgBox(x){
     <p class="hint">A line is the number, the name, then the stats: <code>FG-FGA 3P-3PA FT-FTA REB AST STL BLK TO PF PTS</code>. Fewer numbers are fine, the last one is always points, and the newspaper form <code>Ortiz 3 0-0 8</code> (field goals, free throws, points) works too. A <code>3-point goals: Brandt 2, Ortiz 1</code> line adds the threes. A line starting with <code>Team</code> gives team totals.</p>
     ${teamRow('A', 'Visitors')}${teamRow('H', 'Home')}
     <div class="grp"><h3>Game</h3><div class="row">
-      <div class="fld"><span class="eyebrow">Periods</span><div class="seg" id="s-fmt">${[['q', 'Four quarters'], ['h', 'Two halves'], ['wc', 'Women’s college']].map(([m, l]) => `<button type="button" data-fmt="${m}" data-nohint="1" aria-pressed="${ru.fmt === m}">${l}</button>`).join('')}</div></div>
+      ${sexSeg(ru.sex)}<div class="fld"><span class="eyebrow">Periods</span><div class="seg" id="s-fmt">${[['q', 'Four quarters'], ['h', 'Two halves'], ['wc', 'Women’s college']].map(([m, l]) => `<button type="button" data-fmt="${m}" data-nohint="1" aria-pressed="${ru.fmt === m}">${l}</button>`).join('')}</div></div>
       <div class="fld"><label class="eyebrow" for="s-date">Game date</label><input class="inp" type="date" id="s-date" value="${esc(src.date || ymd(new Date()))}"></div></div></div></div>
     <datalist id="teamlib">${savedTeams().map(t => `<option value="${esc(t.name)}"></option>`).join('')}</datalist>
     <div class="dlg-ft"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-save-box="${x ? x.id : ''}">Save box score</button></div>`;
@@ -1994,16 +2027,16 @@ function saveBox(id){
     const {players, team:t} = parseBoxPlayers(box.text[s]);
     box.pl[s] = players; if (t) box.team[s] = t;
     players.forEach(p => { if (/^\d+$/.test(p.n) && p.name) teams[s].roster[p.n] = p.name; });
-    const saved = findTeam(teams[s].name); if (saved){ if (!v(`s-${s}-abbr`)) teams[s].abbr = saved.abbr || teams[s].abbr; }
+    const saved = findTeam(teams[s].name, pickedSex()); if (saved){ if (!v(`s-${s}-abbr`)) teams[s].abbr = saved.abbr || teams[s].abbr; }
   });
   const totalA = box.lines.A.reduce((a, b) => a + b, 0), totalH = box.lines.H.reduce((a, b) => a + b, 0);
   if (!totalA && !totalH) return toast('Give the score by quarter for at least one team');
   if (box.lines.A.length !== box.lines.H.length){ const n = Math.max(box.lines.A.length, box.lines.H.length); ['A', 'H'].forEach(s => { while (box.lines[s].length < n) box.lines[s].push(0); }); }
   const date = /^\d{4}-\d\d-\d\d$/.test(v('s-date')) ? v('s-date') : ymd(new Date());
-  const keptA = rememberTeam({...teams.A, roster:{}}), keptH = rememberTeam({...teams.H, roster:{}});
+  const keptA = rememberTeam({...teams.A, roster:{}}, Date.now(), pickedSex()), keptH = rememberTeam({...teams.H, roster:{}}, Date.now(), pickedSex());
   if (keptA || keptH) syncTeams();
-  if (id && db.games[id]){ g = db.games[id]; ['A', 'H'].forEach(k => { if (g.teams[k].starters) teams[k].starters = g.teams[k].starters; }); Object.assign(g, {teams, date, set:{fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, box}); }
-  else { g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set:{fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, plays:[], box, clk:{s:0, run:false, at:0}}; }
+  if (id && db.games[id]){ g = db.games[id]; ['A', 'H'].forEach(k => { if (g.teams[k].starters) teams[k].starters = g.teams[k].starters; }); Object.assign(g, {teams, date, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, box}); }
+  else { g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, plays:[], box, clk:{s:0, run:false, at:0}}; }
   resetUi(); save(); closeDialog(); refresh(); toast(id ? 'Box score saved' : 'Game entered from the box score');
 }
 function dlgShare(){
@@ -2060,7 +2093,7 @@ const psPct = (m, a) => a ? `${(m / a * 100).toFixed(1)}%` : '-';
 const psFull = t => t.mascot && !String(t.name).toLowerCase().endsWith(t.mascot.toLowerCase()) ? `${t.name} ${t.mascot}` : t.name;
 function psHeader(){
   const T = g.teams, d = gameDay(g);
-  return `<div class="ps-kicker">Basketball Box Score</div>
+  return `<div class="ps-kicker">${SEX_NAME[sexOf(g)]} Basketball Box Score</div>
     <h1 class="ps-title">${esc(psFull(T.A).toUpperCase())} VS. ${esc(psFull(T.H).toUpperCase())}</h1>
     <div class="ps-sub">${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}</div><hr class="ps-thick">`;
 }
@@ -2232,8 +2265,8 @@ function refresh(){
   $('#sample').hidden = !g.sample || !!ui.viewer;
   const sb = $('#sharebtn');
   if (sb){ sb.classList.toggle('live', !!g.share); sb.innerHTML = g.share ? '<i></i>Live' : 'Share'; }
-  renderBoard(); renderPad(); renderView(); renderRail(); renderLive(); loadLogos(); renderStart();
-  document.title = `${g.teams.A.abbr} ${R.st.score.A}, ${g.teams.H.abbr} ${R.st.score.H} · Kansas Media Stats Basketball`;
+  renderBoard(); renderPad(); renderView(); renderRail(); renderLive(); loadLogos(); renderStart(); renderForeign();
+  document.title = `${g.teams.A.abbr} ${R.st.score.A}, ${g.teams.H.abbr} ${R.st.score.H} · ${SEX_NAME[sexOf(g)]} Basketball · Kansas Media Stats`;
 }
 let toastT;
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1700); }
@@ -2327,6 +2360,12 @@ document.addEventListener('click', e => {
   if ('saveSetup' in d) return saveSetup(d.saveSetup === '1');
   if ('saveBox' in d) return saveBox(d.saveBox);
   if (d.line) return recordLine(d.line);
+  if (d.sexpick){
+    b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    // the schools typed so far: their saved boys or girls roster now (an empty roster box only)
+    ['A', 'H'].forEach(k => { const n = $(`#s-${k}-name`); if (n && n.value.trim()) n.dispatchEvent(new Event('input', {bubbles:true})); });
+    return;
+  }
   if (d.fmt){ $('#s-fmt').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (!d.nohint){ $('#s-per').value = FORMATS[d.fmt].per; $('#s-ot').value = FORMATS[d.fmt].ot; $('#s-rulehint').textContent = ruleHint(d.fmt); } return; }
   if (d.openGame){ g = db.games[d.openGame]; resetUi(); setCurrent(); closeDialog(); refresh(); return toast('Game opened'); }
   if (d.delGame){
@@ -2926,7 +2965,7 @@ function renderView(){
 /* ---------- start screen: no game under way ---------- */
 function renderStart(){
   const el = $('#start'); if (!el) return;
-  const locked = trackLocked();
+  const locked = signedOutLock() && (!!ui.start || !(g && g.sample));   // signed out, the start screen is the sign-in screen
   document.body.classList.toggle('starting', (!!ui.start || locked) && !ui.viewer);
   if ((!ui.start && !locked) || ui.viewer){ el.hidden = true; return; }
   el.hidden = false;
@@ -2939,7 +2978,7 @@ function renderStart(){
   const games = Object.values(db.games).filter(x => !x.sample).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 8);
   const item = x => { const r = replay(x);
     return `<li><div class="s-teams"><b><span class="s-t">${markFor(collegeMark(x, x.teams.A), 22)}${esc(x.teams.A.name)}</span><em>at</em><span class="s-t">${markFor(collegeMark(x, x.teams.H), 22)}${esc(x.teams.H.name)}</span></b>
-      <span>${gameDay(x).toLocaleDateString()} · ${r.st.final ? `Final, ${x.teams.A.abbr} ${r.st.score.A}-${r.st.score.H}` : `${perName(r.st.per, r.ru)}, ${r.st.score.A}-${r.st.score.H}`}</span></div>
+      <span>${SEX_NAME[sexOf(x)]} · ${gameDay(x).toLocaleDateString()} · ${r.st.final ? `Final, ${x.teams.A.abbr} ${r.st.score.A}-${r.st.score.H}` : `${perName(r.st.per, r.ru)}, ${r.st.score.A}-${r.st.score.H}`}</span></div>
       <button class="s-go ${r.st.final ? '' : 'primary'}" data-resume="${esc(x.id)}">${r.st.final ? 'Open' : 'Resume'}</button></li>`; };
   el.innerHTML = `<div class="s-main"><section class="hcard s-hero"><div class="h-eyebrow">Kansas Media Stats</div><h1>Basketball Game Tracker</h1>
       <p>Keep a high school basketball game play by play from the bench or the press row. Every shot, rebound, assist, steal, block, turnover and foul is one short line, and the score, box score, team stats and play-by-play build themselves. Share a live link and anyone can follow along.</p>
@@ -3124,6 +3163,19 @@ async function pickPersistence(){
   }
 }
 const sync = {state:'off', user:null, api:null, unsub:null, first:true, timers:{}, pending:0, err:'', failed:new Set(), remote:null};
+// The site's admin (Chuck's account in this project): sees and can fix every scorer's games (firestore.rules, isAdmin).
+const ADMIN_UID = 'NkXxYR0jTBRjhjRjYEpwAXvrHhl1';
+const isAdmin = () => !!sync.user && sync.user.uid === ADMIN_UID;
+// Each scorer's email, kept in a private document only the admin can read, so the All Games list names who keeps
+// each game. Never on a game's own document: shared games are public. Once a day per device.
+function saveProfile(user){
+  if (!user.email) return;
+  const key = `${user.uid}|${user.email}|${new Date().toDateString()}`;
+  try { if (localStorage.getItem('hoops.profile') === key) return; } catch (e) {}
+  const {fsM, fsdb} = sync.api;
+  fsM.setDoc(fsM.doc(fsdb, COLL, `user-${user.uid}`), {owner:user.uid, updated:Date.now(), public:false, kind:'user', email:user.email, name:user.displayName || '', json:'{}'})
+    .then(() => { try { localStorage.setItem('hoops.profile', key); } catch (e) {} }).catch(() => {});
+}
 
 async function startSync(){
   if (location.protocol === 'file:'){ sync.state = 'unavailable'; return renderSync(); }
@@ -3142,7 +3194,7 @@ async function startSync(){
     sync.user = user; sync.first = true; sync.err = '';
     try { localStorage.setItem('hoops.scorer', user ? '1' : ''); } catch (e) {}
     sync.state = user ? 'saving' : 'signed-out';
-    if (user) listen();
+    if (user){ listen(); saveProfile(user); }
     renderSync();
     if (!ui.viewer && g) refresh();   // the sign-in gate opens or closes
   });
@@ -3150,7 +3202,7 @@ async function startSync(){
   addEventListener('offline', renderSync);
   setInterval(retryFailed, 30000);
 }
-const newestGame = () => Object.values(db.games).filter(x => !x.sample).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+const newestGame = () => Object.values(db.games).filter(x => !x.sample && !x.foreign).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
 
 function listen(){
   const {fsM, fsdb} = sync.api;
@@ -3162,7 +3214,7 @@ function listen(){
       if (ch.type === 'removed' || ch.doc.metadata.hasPendingWrites) return;
       const id = ch.doc.id, d = ch.doc.data(), local = db.games[id];
       if (id === teamsDocId()) return mergeTeams(d.json);   // the saved-teams library, not a game
-      if (d.kind && d.kind !== 'game') return;
+      if (d.kind && d.kind !== 'game') return;   // the scorer's profile, not a game
       const lu = local ? local.updated || 0 : -1, ru = d.updated || 0;
       if (ru > lu){
         if (d.deleted){ if (local){ delete db.games[id]; changed = true; if (g && g.id === id) current = 'gone'; } return; }
@@ -3174,7 +3226,7 @@ function listen(){
     if (sync.first){
       sync.first = false;
       const remoteIds = new Set(snap.docs.map(x => x.id));
-      Object.values(db.games).forEach(x => { if (!x.sample && !remoteIds.has(x.id)) syncPush(x, 0); });
+      Object.values(db.games).forEach(x => { if (!x.sample && !x.foreign && !remoteIds.has(x.id)) syncPush(x, 0); });
       if (!remoteIds.has(teamsDocId()) && savedTeams().length) syncTeams(0);
       // open the game last saved in the account (another device may have moved on), unless an ?edit= link chose one
       const top = newestGame();
@@ -3194,6 +3246,7 @@ function listen(){
   }, err => { sync.state = 'error'; sync.err = friendlySync(err); renderSync(); });
 }
 function syncPush(game, delay = 700){
+  if (game && game.foreign) return autoForeign(game);   // another scorer's game, opened from All Games: saved back to theirs
   if (!sync.user || !game || game.sample) return;
   clearTimeout(sync.timers[game.id]);
   sync.timers[game.id] = setTimeout(() => pushNow(game.id), delay);
@@ -3244,7 +3297,7 @@ async function signOutSync(){
   if (!sync.api) return;
   const mine = sync.remote || new Set(), waiting = id => sync.failed.has(id) || !!sync.timers[id];
   try { await sync.api.authM.signOut(sync.api.auth); } catch (e) { return toast(friendlySync(e)); }
-  Object.keys(db.games).forEach(id => { const x = db.games[id]; if (x && !x.sample && mine.has(id) && !waiting(id)){ delete db.games[id]; goneIds.add(id); } });
+  Object.keys(db.games).forEach(id => { const x = db.games[id]; if (x && !x.sample && (mine.has(id) || x.foreign) && !waiting(id)){ delete db.games[id]; goneIds.add(id); } });
   sync.remote = null;
   if (!db.games[g && g.id]) g = sampleGame();
   resetUi(); ui.start = true; persist(); refresh();
@@ -3352,6 +3405,153 @@ function syncBlock(){
     <p class="hint">${sync.err ? esc(sync.err) : 'Every change is saved here and to your account. Sign in on another device to pick up where you left off.'}</p></div>
     <button class="btn small" data-signout>Sign out</button></div>`;
 }
+/* ================================================================
+   All Games (admin only, the football site's "Others"): every other scorer's games, shared or not. Watch one,
+   put it on the scoreboards or take it off, fix it (a copy here that saves back to theirs), or delete it.
+   The database lets only the admin read the unshared ones and change someone else's (firestore.rules, isAdmin).
+   ================================================================ */
+const others = {list:null, err:'', unsub:null, show:'all'};
+const agoText = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago`; };
+const rulesNote = 'The database isn’t letting your account do that yet. Paste bball stats/firestore.rules into the Firebase console (bball project → Firestore → Rules) and Publish.';
+function watchOthers(){
+  if (others.unsub || !sync.api || !isAdmin()) return;
+  const {fsM, fsdb} = sync.api;
+  const redraw = () => { if (ui.dlg === 'others' && dlg().open) dlg().innerHTML = dlgOthers(); };
+  others.unsub = fsM.onSnapshot(fsM.collection(fsdb, COLL), snap => {
+    const list = [], who = {};
+    snap.forEach(d => {
+      const v = d.data();
+      if (v.kind === 'user' && v.email){ who[v.owner] = v.email; return; }
+      if (v.deleted || !v.json || v.owner === ADMIN_UID || (v.kind && v.kind !== 'game')) return;
+      try { const x = Object.assign(JSON.parse(v.json), {id:d.id}); if (soundGame(x)) list.push({x, owner:v.owner || '', shared:!!v.public, updated:v.updated || x.updated || 0}); } catch (e) {}
+    });
+    list.forEach(o => { o.email = who[o.owner] || ''; });
+    others.list = list.sort((a, b) => b.updated - a.updated); others.err = ''; redraw();
+  }, e => {
+    others.unsub = null;
+    others.err = String((e && e.code) || '').includes('permission') ? rulesNote : 'Can’t load other scorers’ games right now. Check your connection and try again.';
+    redraw();
+  });
+}
+const othersSum = new Map();
+function othersRow(o){
+  const {x} = o, A = x.teams.A, H = x.teams.H, key = `${x.id}:${o.updated}:${(x.plays || []).length}`;
+  let r = othersSum.get(key);   // each game worked out once per version: this list redraws on every change
+  if (!r){ try { r = replay(x); } catch (e) { r = null; } othersSum.set(key, r); }
+  const st = r ? r.st : {score:{A:0, H:0}, per:1}, status = !r ? '—' : st.final ? 'Final' : perName(st.per, r.ru);
+  const mine = db.games[x.id] && db.games[x.id].foreign;
+  return `<div class="gitem"><div><b>${esc(A.abbr || A.name)} ${st.score.A} at ${esc(H.abbr || H.name)} ${st.score.H}</b><span class="cur-tag sx">${SEX_NAME[sexOf(x)]}</span><span class="cur-tag"${o.shared ? '' : ' style="color:var(--flag-ink)"'}>${o.shared ? 'Shared' : 'Not shared'}</span>
+    <div class="meta">${esc(A.name)} at ${esc(H.name)} · ${gameDay(x).toLocaleDateString()} · ${esc(status)} · ${x.box ? 'box score' : plural2((x.plays || []).length, 'play')} · ${o.email ? `<b>${esc(o.email)}</b>` : `scorer ${esc(o.owner.slice(0, 6))}`} · updated ${agoText(o.updated)}</div></div>
+    <div class="acts"><a class="btn small" href="?game=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Watch</a>
+      <button class="btn small${mine ? ' primary' : ''}" data-adopt="${esc(x.id)}">${mine ? 'Back to editing' : 'Edit'}</button>
+      <button class="btn small${o.shared ? '' : ' primary'}" data-golive="${esc(x.id)}">${o.shared ? 'Take off' : 'Push live'}</button>
+      <button class="btn small danger" data-odel="${esc(x.id)}">${ui.confirm === 'o:' + x.id ? 'Tap again' : 'Delete'}</button></div></div>`;
+}
+function dlgOthers(){
+  let body;
+  if (!isAdmin()) body = '<p class="hint">Only the admin account can see other scorers’ games.</p>';
+  else if (others.err) body = `<p class="hint">${esc(others.err)}</p>`;
+  else if (!others.list){ watchOthers(); body = '<p class="hint">Loading every scorer’s games…</p>'; }
+  else {
+    const L = others.list, notShared = L.filter(o => !o.shared).length, scorers = new Set(L.map(o => o.owner)).size;
+    const rows = L.filter(o => others.show === 'all' || (others.show === 'private' ? !o.shared : o.shared));
+    const pick = (k, label) => `<button type="button" class="btn small${others.show === k ? ' primary' : ''}" data-others-show="${k}">${label}</button>`;
+    body = `<p class="hint">${L.length} game${L.length === 1 ? '' : 's'} from ${scorers} other scorer${scorers === 1 ? '' : 's'}${notShared ? ` · ${notShared} not shared` : ''}. Only you can see this list.</p>
+      <div class="line">${pick('all', 'All')}${pick('private', 'Not shared')}${pick('shared', 'Shared')}</div>
+      <div class="glist">${rows.map(othersRow).join('') || '<p class="hint">None here.</p>'}</div>`;
+  }
+  return `${dlgHead('All Games')}<div class="dlg-bd">${body}</div>`;
+}
+const scorerName = uid => { const o = (others.list || []).find(v => v.owner === uid); return o && o.email ? o.email : `scorer ${String(uid || '').slice(0, 6)}`; };
+function adoptGame(id){
+  if (db.games[id] && db.games[id].foreign){ g = db.games[id]; resetUi(); setCurrent(); closeDialog(); refresh(); return toast('Back to your copy of their game'); }
+  const o = (others.list || []).find(v => v.x.id === id);
+  if (!o) return toast('That game isn’t loaded any more');
+  let copy; try { copy = soundGame(JSON.parse(JSON.stringify(o.x))); } catch (e) { copy = null; }
+  if (!copy) return toast('That game can’t be opened');
+  copy.foreign = {uid:o.owner, base:o.updated || copy.updated || 0};
+  db.games[id] = copy; g = copy; resetUi(); setCurrent(); closeDialog(); refresh();
+  toast(`Editing ${scorerName(o.owner)}’s game`);
+}
+async function pushOthersLive(id){
+  const o = (others.list || []).find(v => v.x.id === id);
+  if (!o || !sync.api || !sync.user) return toast('That game isn’t loaded any more');
+  const on = !o.shared;
+  try {
+    const {fsM, fsdb} = sync.api;
+    await fsM.updateDoc(fsM.doc(fsdb, COLL, id), {public:on});
+    toast(on ? `${o.x.teams.A.name} at ${o.x.teams.H.name} is live on the scoreboards` : 'Taken off the scoreboards');
+  } catch (e) { toast(String((e && e.code) || '').includes('permission') ? rulesNote : 'Couldn’t change that game. Check your connection and try again.'); }
+}
+// The rules let the admin change a scorer's document but not remove it: emptied and marked deleted, as a scorer's own Delete does.
+async function deleteOthersGame(id){
+  if (ui.confirm !== 'o:' + id){ ui.confirm = 'o:' + id; dlg().innerHTML = dlgOthers(); return; }
+  ui.confirm = null;
+  if (!sync.api || !sync.user) return toast('Sign in first');
+  try {
+    const {fsM, fsdb} = sync.api;
+    await fsM.updateDoc(fsM.doc(fsdb, COLL, id), {deleted:true, json:'', public:false, updated:Date.now()});
+    if (db.games[id] && db.games[id].foreign){ delete db.games[id]; if (g && g.id === id){ g = newestGame() || sampleGame(); resetUi(); ui.start = idleGame(g); } setCurrent(); refresh(); }
+    toast('Game deleted');
+  } catch (e) { toast(String((e && e.code) || '').includes('permission') ? rulesNote : 'Couldn’t delete that game. Check your connection and try again.'); }
+  if (ui.dlg === 'others' && dlg().open) dlg().innerHTML = dlgOthers();
+}
+function renderForeign(){
+  const el = $('#foreign'); if (!el) return;
+  const f = !ui.viewer && g && g.foreign;
+  el.hidden = !f; if (!f) return;
+  const saved = (g.updated || 0) <= f.base;
+  el.innerHTML = `<span>Editing <b>${esc(scorerName(f.uid))}</b>’s game. ${ui.confirm === 'foreign' ? 'They’ve saved since your last change, so yours are waiting.' : 'Your changes go live as you make them.'}</span>`
+    + `<button type="button" class="${saved ? 'done' : ''}" data-foreign="save">${ui.confirm === 'foreign' ? 'Save anyway' : saved ? 'Saved' : foreignAuto.busy ? 'Saving…' : 'Save to their game'}</button>`
+    + `<button type="button" class="done" data-foreign="drop">${ui.confirm === 'drop' ? 'Tap again to close' : 'Close their game'}</button>`;
+}
+// The admin's changes save back on their own a moment after each one, so fans see them as they're made. If the scorer
+// has saved since, it stops and asks (Save anyway) instead of writing over their plays.
+var foreignAuto = {t:null, busy:false};
+function autoForeign(game){
+  if (!game.foreign || !isAdmin() || ui.confirm === 'foreign') return;
+  clearTimeout(foreignAuto.t);
+  foreignAuto.t = setTimeout(() => { if (g === game && (game.updated || 0) > game.foreign.base) saveForeign(false, true); }, 800);
+}
+async function saveForeign(force, quiet){
+  const f = g && g.foreign; if (!f) return;
+  if (!sync.api || !isAdmin()) return toast('Sign in with the admin account first');
+  const {fsM, fsdb} = sync.api, game = g, ref = fsM.doc(fsdb, COLL, game.id);
+  if (foreignAuto.busy) return autoForeign(game);
+  foreignAuto.busy = true; renderForeign();
+  try {
+    const snap = await fsM.getDoc(ref);
+    if (!snap.exists()) return toast('That game is no longer in the database');
+    const d = snap.data();
+    if (!force && (d.updated || 0) > f.base){ ui.confirm = 'foreign'; renderForeign(); return toast('They’ve changed this game since you opened it. Save anyway to replace theirs'); }
+    const sent = game.updated || 0, now = Math.max(Date.now(), sent + 1);
+    const out = Object.assign({}, game, {updated:now}); delete out.foreign;
+    await fsM.setDoc(ref, {owner:d.owner, updated:now, public:!!d.public, kind:'game', title:`${out.teams.A.abbr} at ${out.teams.H.abbr}`, json:JSON.stringify(out)});
+    const changed = (game.updated || 0) !== sent;
+    game.updated = changed ? Math.max(game.updated, now + 1) : now;
+    f.base = now; ui.confirm = null; setCurrent(); renderForeign();
+    if (!quiet) toast('Saved to their game');
+    if (changed) autoForeign(game);
+  } catch (e) { toast(String((e && e.code) || '').includes('permission') ? rulesNote : friendlySync(e) || 'Couldn’t save to their game'); }
+  finally { foreignAuto.busy = false; renderForeign(); }
+}
+function dropForeign(){
+  if (!g || !g.foreign) return;
+  if ((g.updated || 0) > g.foreign.base && ui.confirm !== 'drop'){ ui.confirm = 'drop'; renderForeign(); return toast('Close without saving? Tap Close again'); }
+  delete db.games[g.id]; ui.confirm = null;
+  g = newestGame() || sampleGame(); resetUi(); ui.start = idleGame(g); setCurrent(); refresh();
+  toast('Closed their game');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-others-show],[data-adopt],[data-golive],[data-odel],[data-foreign]'); if (!t) return;
+  const d = t.dataset;
+  if (d.othersShow){ others.show = d.othersShow; dlg().innerHTML = dlgOthers(); return; }
+  if (d.adopt) return adoptGame(d.adopt);
+  if (d.golive) return void pushOthersLive(d.golive);
+  if (d.odel) return void deleteOthersGame(d.odel);
+  if (d.foreign === 'save') return saveForeign(ui.confirm === 'foreign');
+  if (d.foreign === 'drop') return dropForeign();
+});
 </script>
 <script>
 /* ================================================================
@@ -3363,8 +3563,10 @@ function syncBlock(){
 const teamKey = s => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const DEFAULT_TEAM_NAMES = ['', 'visitors', 'home'];
 const teamLib = () => db.teams || (db.teams = {});
-const savedTeams = () => Object.values(teamLib()).filter(t => !t.deleted && t.name).sort((a, b) => a.name.localeCompare(b.name));
-function findTeam(name){ const t = teamLib()[teamKey(name)]; return t && !t.deleted ? t : null; }
+const savedTeams = () => Object.values(teamLib()).filter(t => !t.deleted && t.name).sort((a, b) => a.name.localeCompare(b.name) || (a.sex === 'g') - (b.sex === 'g'));
+// A school's boys and girls are two saved teams (different rosters): the girls' key ends in --girls.
+const libKey = (name, sex) => teamKey(name) + (sex === 'g' ? '--girls' : '');
+function findTeam(name, sex = 'b'){ const t = teamLib()[libKey(name, sex)]; return t && !t.deleted ? t : null; }
 const rosterToText = r => Object.entries(r || {}).sort((a, b) => a[0] - b[0]).map(([n, v]) => `${n} ${v}`).join('\n');
 function parseRosterText(txt){
   const o = {};
@@ -3372,12 +3574,13 @@ function parseRosterText(txt){
   return o;
 }
 // From a game's Setup. A newer save wins, and an empty roster or mascot never wipes out a saved one.
-function rememberTeam(t, when = Date.now()){
-  const k = teamKey(t.name); if (DEFAULT_TEAM_NAMES.includes(k)) return false;
+function rememberTeam(t, when = Date.now(), sex = 'b'){
+  if (DEFAULT_TEAM_NAMES.includes(teamKey(t.name))) return false;
+  const k = libKey(t.name, sex);
   const cur = teamLib()[k];
   if (cur && (cur.updated || 0) > when) return false;
   const keep = cur && !cur.deleted ? cur : {};
-  teamLib()[k] = {name:t.name, mascot:t.mascot || keep.mascot || '', abbr:t.abbr, color:t.color,
+  teamLib()[k] = {name:t.name, sex, mascot:t.mascot || keep.mascot || '', abbr:t.abbr, color:t.color,
     roster:{...(Object.keys(t.roster || {}).length ? t.roster : keep.roster)}, updated:when};
   return true;
 }
@@ -3386,7 +3589,7 @@ function seedTeamLibrary(){
   let added = false;
   Object.values(db.games).forEach(x => {
     if (x.sample) return;
-    ['A', 'H'].forEach(s => { if (!teamLib()[teamKey(x.teams[s].name)]) added = rememberTeam(x.teams[s], x.updated || x.created || 0) || added; });
+    ['A', 'H'].forEach(s => { if (!teamLib()[libKey(x.teams[s].name, sexOf(x))]) added = rememberTeam(x.teams[s], x.updated || x.created || 0, sexOf(x)) || added; });
   });
   if (added) persist();
 }
@@ -3416,19 +3619,20 @@ function teamsBlock(){
   const list = savedTeams();
   return `<div class="grp"><h3>Saved teams</h3>
     <p class="hint">A school's short name, color and roster are saved whenever you set up a game. Type a saved school's name in a new game and they fill in.</p>
-    ${list.length ? `<div class="glist">${list.map(t => { const k = teamKey(t.name);
-      return `<div class="gitem"><div><b>${esc(t.name)}</b><div class="meta">${esc(t.abbr || '')}${t.mascot ? ' · ' + esc(t.mascot) : ''} · ${plural2(Object.keys(t.roster || {}).length, 'player')}</div></div>
+    ${list.length ? `<div class="glist">${list.map(t => { const k = libKey(t.name, t.sex);
+      return `<div class="gitem"><div><b>${esc(t.name)}</b><span class="cur-tag">${SEX_NAME[t.sex === 'g' ? 'g' : 'b']}</span><div class="meta">${esc(t.abbr || '')}${t.mascot ? ' · ' + esc(t.mascot) : ''} · ${plural2(Object.keys(t.roster || {}).length, 'player')}</div></div>
         <div class="acts"><button class="btn small" data-team-edit="${esc(k)}">Edit</button><button class="btn small danger" data-team-del="${esc(k)}">${ui.confirm === 't:' + k ? 'Tap again' : 'Delete'}</button></div></div>`; }).join('')}</div>`
       : '<p class="hint">No saved teams yet.</p>'}
     <div class="line"><button class="btn small" data-team-edit="">Add a team</button></div></div>`;
 }
 function dlgTeam(key){
-  const t = (key && findTeam(key)) || {name:'', mascot:'', abbr:'', color:'#1F4E9C', roster:{}};
+  const lt = key && teamLib()[key], t = (lt && !lt.deleted && lt) || {name:'', mascot:'', abbr:'', color:'#1F4E9C', roster:{}};
   return `${dlgHead(key ? 'Edit team' : 'Add a team')}<div class="dlg-bd"><div class="grp"><div class="teamset">
       <div class="fld"><label class="eyebrow" for="t-name">School</label><input class="inp" id="t-name" value="${esc(t.name)}" placeholder="School name"></div>
       <div class="fld"><label class="eyebrow" for="t-mascot">Mascot</label><input class="inp" id="t-mascot" value="${esc(t.mascot || '')}" placeholder="e.g. Bulldogs"></div>
       <div class="fld"><label class="eyebrow" for="t-abbr">Short</label><input class="inp" id="t-abbr" maxlength="5" value="${esc(t.abbr || '')}"></div>
       <div class="fld"><label class="eyebrow" for="t-color">Color</label><input type="color" id="t-color" value="${esc(t.color || '#1F4E9C')}"></div></div>
+    ${sexSeg(t.sex === 'g' ? 'g' : 'b', 't-sex')}
     <div class="fld"><label class="eyebrow" for="t-roster">Roster · one player per line, number then name</label>
       <textarea class="inp" id="t-roster" rows="10" placeholder="3 Cole Brandt&#10;12 Mason Ortiz">${esc(rosterToText(t.roster))}</textarea></div></div></div>
     <div class="dlg-ft"><button type="button" class="btn" data-open="games">Back</button><button type="button" class="btn primary" data-team-save="${esc(key || '')}">Save team</button></div>`;
@@ -3436,9 +3640,9 @@ function dlgTeam(key){
 function saveTeamDialog(oldKey){
   const name = $('#t-name').value.trim();
   if (!name) return toast('Give the team a name');
-  const t = {name, mascot:$('#t-mascot').value.trim(), abbr:($('#t-abbr').value.trim() || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$('#t-color').value, roster:parseRosterText($('#t-roster').value)};
-  if (oldKey && oldKey !== teamKey(name)) forgetTeam(oldKey);
-  teamLib()[teamKey(name)] = {...t, updated:Date.now()};
+  const t = {name, sex:pickedSex('t-sex'), mascot:$('#t-mascot').value.trim(), abbr:($('#t-abbr').value.trim() || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$('#t-color').value, roster:parseRosterText($('#t-roster').value)};
+  if (oldKey && oldKey !== libKey(name, t.sex)) forgetTeam(oldKey);
+  teamLib()[libKey(name, t.sex)] = {...t, updated:Date.now()};
   persist(); syncTeams(); openDialog('games'); toast('Team saved');
 }
 document.addEventListener('click', e => {
@@ -3452,14 +3656,14 @@ document.addEventListener('click', e => {
   }
   if ('teamSave' in d) return saveTeamDialog(d.teamSave);
   if (d.useroster){
-    const s = d.useroster, t = findTeam($(`#s-${s}-name`).value);
+    const s = d.useroster, t = findTeam($(`#s-${s}-name`).value, pickedSex());
     if (t){ $(`#s-${s}-roster`).value = rosterToText(t.roster); $(`#s-${s}-lib`).textContent = 'Using the saved roster.'; }
   }
 });
 // Typing a saved school's name in Setup fills its mascot, short name, color and (if the box is empty) roster.
 document.addEventListener('input', e => {
   const el = e.target; if (!el.id || !/^s-[AH]-name$/.test(el.id)) return;
-  const s = el.id[2], t = findTeam(el.value), hint = $(`#s-${s}-lib`);
+  const s = el.id[2], t = findTeam(el.value, pickedSex()), hint = $(`#s-${s}-lib`);
   if (!t){ if (hint) hint.textContent = ''; return; }
   $(`#s-${s}-mascot`).value = t.mascot || '';
   $(`#s-${s}-abbr`).value = t.abbr || '';
@@ -4001,7 +4205,18 @@ const FAN_Q = new URLSearchParams(location.search);
 const FAN_PAGE = FAN_Q.has('home') ? 'home' : FAN_Q.has('scores') ? 'scores' : FAN_Q.has('teams') ? 'teams' : FAN_Q.has('standings') ? 'standings' : FAN_Q.has('team') ? 'team' : null;
 const SCOPE_OF = v => ['buco', 'avctl', 'state'].includes(v) ? v : 'state';
 const fan = {on:!!FAN_PAGE, page:FAN_PAGE, scope:SCOPE_OF(FAN_Q.get(FAN_PAGE === 'team' ? 'in' : FAN_PAGE)), team:FAN_Q.get('team') || '', remote:{}, err:'', ready:false,
-  league:FAN_Q.get('league') || ''};
+  league:FAN_Q.get('league') || '',
+  // boys or girls: from the link (?g=girls), else what this device last picked, else boys
+  sex:FAN_Q.get('g') === 'girls' ? 'g' : FAN_Q.get('g') === 'boys' ? 'b' : (() => { try { return localStorage.getItem('hoops.sex') === 'g' ? 'g' : 'b'; } catch (e) { return 'b'; } })()};
+// The Boys | Girls switch: the same page for the other side, with the choice in its link.
+function sexSwitch(){
+  const href = k => { const q = new URLSearchParams(location.search); q.set('g', k === 'g' ? 'girls' : 'boys'); return `?${q.toString().replace(/=(?=&|$)/g, '')}`; };
+  return `<nav class="sexsw" aria-label="Boys or girls">${['b', 'g'].map(k => `<a href="${href(k)}" data-setsex="${k}" class="${fan.sex === k ? 'on' : ''}"${fan.sex === k ? ' aria-current="page"' : ''}>${SEX_NAME[k]}</a>`).join('')}</nav>`;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-setsex]'); if (!a) return;
+  try { localStorage.setItem('hoops.sex', a.dataset.setsex); } catch (err) {}
+});
 const SCOPE = {
   buco:{label:'Butler County', has:n => COUNTY.includes(n), schools:() => COUNTY, peer:(a, b) => COUNTY.includes(a) && COUNTY.includes(b), recLabel:'County'},
   avctl:{label:'AVCTL', has:n => !!avDiv(n), schools:() => AV_NAMES.flatMap(d => AVCTL_DIV[d]), peer:(a, b) => !!avDiv(a) && avDiv(a) === avDiv(b), recLabel:'Division'},
@@ -4019,7 +4234,7 @@ function fanGames(){
   // high school games only: college rules, or two teams that aren't Kansas high schools (a junior-college game kept on
   // plain quarters), stay off these pages
   return Object.values(all).filter(x => x && x.teams && x.teams.A && x.teams.H && !rulesOf(x).college && seasonOf(gameDay(x)) === SEASON
-    && (schoolOf(x.teams.A.name) || schoolOf(x.teams.H.name))).map(x => {
+    && sexOf(x) === fan.sex && (schoolOf(x.teams.A.name) || schoolOf(x.teams.H.name))).map(x => {
     let r; try { r = replay(x); } catch (e) { return null; }
     const st = r.st, started = !!(x.box || (x.plays && x.plays.length));
     const sch = {A:schoolOf(x.teams.A.name), H:schoolOf(x.teams.H.name)};
@@ -4111,7 +4326,7 @@ async function startFan(){
 function fanHead(title, extra = ''){
   const sc = fan.scope;
   const tabs = FAN_ITEMS.map(([k, l]) => `<a href="?${k}=${sc}" class="${fan.page === k ? 'on' : ''}">${l}</a>`).join('');
-  return `<section class="hcard fan-hd"><div class="fan-top"><h1>${esc(title)}</h1>${extra ? `<div class="line">${extra}</div>` : ''}</div><nav class="fan-tabs" aria-label="${esc(SCOPE[sc].label)}">${tabs}</nav></section>`;
+  return `<section class="hcard fan-hd"><div class="fan-top"><h1>${esc(title)}</h1><div class="line">${extra}${sexSwitch()}</div></div><nav class="fan-tabs" aria-label="${esc(SCOPE[sc].label)}">${tabs}</nav></section>`;
 }
 const teamLink = (n, size = 26, sc = fan.scope) => `<a class="tm-name" href="?team=${encodeURIComponent(n)}&in=${sc}">${markFor(schoolTeam(n), size)}<span>${esc(n)}</span></a>`;
 const gameHref = x => `?game=${encodeURIComponent(x.id)}`;
@@ -4241,7 +4456,7 @@ function pageTeam(){
       <td>${side === 'A' ? '@ ' : 'vs '}${x.sch[o] ? teamLink(x.sch[o], 22, sc) : esc(on)}</td><td>${res}</td><td><a class="fan-go" href="${gameHref(x.x)}">${x.final ? 'Box Score' : 'Gamecast'}</a></td></tr>`;
   }).join('');
   const recs = `<div class="tp-recs"><div class="tp-rec"><b>${wl(r.w, r.l)}</b><span>Overall</span></div>${s0 ? `<div class="tp-rec"><b>${wl(c.cw, c.cl)}</b><span>${SCOPE[sc].recLabel}</span></div>` : ''}</div>`;
-  return `<section class="hcard tp-head"><div class="tp-id">${markFor(schoolTeam(n), 64)}<div><h1>${esc(n)}</h1>${where ? `<p>${where}</p>` : ''}</div></div>${recs}</section>
+  return `<section class="hcard tp-head"><div class="tp-id">${markFor(schoolTeam(n), 64)}<div><h1>${esc(n)}</h1>${where ? `<p>${where}</p>` : ''}</div></div>${recs}<div class="tp-sex">${sexSwitch()}</div></section>
     <section class="hcard fan-sec"><h2>${seasonLabel(SEASON)} Schedule</h2>${rows ? `<div class="tbl-wrap"><table class="st"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<p class="fan-note">${fan.ready ? 'No games yet.' : 'Loading games…'}</p>`}</section>`;
 }
@@ -4254,7 +4469,7 @@ const hIcon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${HICON[k]}</svg
 function homeBoard(){
   const rank = G0 => G0.live ? (G0.x.plays && G0.x.plays.length ? 0 : 1) : G0.final ? 2 : 3;
   const G = fanGames().sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? b.day.localeCompare(a.day) || (b.x.updated || 0) - (a.x.updated || 0) : a.day.localeCompare(b.day))).slice(0, HOME_BOARD_GAMES);
-  if (!G.length) return fan.ready ? '' : `<section class="hcard" aria-busy="true"><h2 class="ms-hd">Scoreboard</h2><div class="ms-grid">${Array.from({length:4}, () =>
+  if (!G.length) return fan.ready ? `<section class="hcard"><div class="ms-top"><h2 class="ms-hd">${SEX_NAME[fan.sex]} Scoreboard</h2>${sexSwitch()}</div><p class="fan-note">No games yet.</p></section>` : `<section class="hcard" aria-busy="true"><h2 class="ms-hd">Scoreboard</h2><div class="ms-grid">${Array.from({length:4}, () =>
     `<div class="ms-game"><div class="ms-teams">${[70, 55].map(w => `<div class="ms-row"><i class="sk sk-dot"></i><i class="sk" style="width:${w}%"></i></div>`).join('')}</div></div>`).join('')}</div></section>`;
   const game = G0 => {
     const st = G0.st, won = G0.final ? (st.score.A > st.score.H ? 'A' : st.score.H > st.score.A ? 'H' : null) : null, started = G0.final || G0.live || !!G0.x.box;
@@ -4262,7 +4477,7 @@ function homeBoard(){
     const inner = `<div class="ms-teams">${row('A')}${row('H')}</div><div class="ms-st">${esc(G0.status)}</div>`;
     return started ? `<a class="ms-game${G0.live ? ' live' : ''}" href="${gameHref(G0.x)}">${inner}</a>` : `<div class="ms-game">${inner}</div>`;
   };
-  return `<section class="hcard"><h2 class="ms-hd">Scoreboard</h2><div class="ms-grid">${G.map(game).join('')}</div><a class="ms-all" href="?scores=state">Complete scoreboard</a></section>`;
+  return `<section class="hcard"><div class="ms-top"><h2 class="ms-hd">${SEX_NAME[fan.sex]} Scoreboard</h2>${sexSwitch()}</div><div class="ms-grid">${G.map(game).join('')}</div><a class="ms-all" href="?scores=state">Complete scoreboard</a></section>`;
 }
 function pageHome(){
   const links = [['Butler County Scoreboard', '?scores=buco', 'board'], ['AVCTL Scoreboard', '?scores=avctl', 'board'], ['State Scoreboard', '?scores=state', 'board'],
@@ -4280,7 +4495,7 @@ function renderFan(){
   el.innerHTML = html + (fan.err ? `<p class="fan-note">${esc(fan.err)}</p>` : '');
   lgTabs();
   if (fan.page === 'home'){ document.title = 'Kansas Media Stats · Basketball'; return; }
-  document.title = `${fan.page === 'team' ? (schoolOf(fan.team) || fan.team) + ' Basketball' : `${SCOPE[fan.scope].label} ${({scores:'Scoreboard', teams:'Teams', standings:'Standings'})[fan.page]}`} · Kansas Media Stats`;
+  document.title = `${fan.page === 'team' ? `${schoolOf(fan.team) || fan.team} ${SEX_NAME[fan.sex]} Basketball` : `${SEX_NAME[fan.sex]} ${SCOPE[fan.scope].label} ${({scores:'Scoreboard', teams:'Teams', standings:'Standings'})[fan.page] || ''}`} · Kansas Media Stats`;
 }
 
 // Phones: the site bar's menu button opens and closes the list of Kansas Media sites.
