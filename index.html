@@ -2006,7 +2006,8 @@ function saveSetup(isNew){
   const date = /^\d{4}-\d\d-\d\d$/.test(v('s-date')) ? v('s-date') : ymd(new Date());
   if (isNew){ g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set, plays:[], clk:{s:set.per * 60, run:false, at:0}}; resetUi(); }
   else { if (!g.plays.length && set.per !== rulesOf(g).per) g.clk = {s:set.per * 60, run:false, at:0}; Object.assign(g, {teams, set, date}); }
-  save(); closeDialog(); refresh(); toast(isNew ? 'Game started' : 'Setup saved');
+  const fixed = isNew ? [] : ['A', 'H'].flatMap(k => rosterFix(teams[k].name, set.sex, teams[k].roster, g.id));
+  save(); closeDialog(); refresh(); toast(isNew ? 'Game started' : fixed.length ? `Setup saved · names updated in ${plural2(new Set(fixed).size, 'other game')}` : 'Setup saved');
 }
 function dlgGames(){
   const list = Object.values(db.games).sort((a, b) => (b.updated || 0) - (a.updated || 0));
@@ -2321,6 +2322,7 @@ function setCurrent(){ if (!g) return; db.games[g.id] = g; db.cur = g.id; persis
 function resetUi(){ Object.assign(ui, {editing:null, ins:false, ctx:null, open:null, confirm:null, qtext:'', start:false}); }
 const idleGame = x => !x || !!x.sample || replay(x).st.final;
 function refresh(){
+  if (!g.clk) g.clk = {s:rulesOf(g).per * 60, run:false, at:0};   // a game from elsewhere with no clock yet
   if (ui.rp && ui.rp.id !== g.id) rpStop(false);
   R = ui.rp ? replay(g, ui.rp.n) : replay(g);
   // A private game goes public, quietly, once it's final (the football site's rule, 2026-10-27), once: a scorer who
@@ -3653,6 +3655,25 @@ function rememberTeam(t, when = Date.now(), sex = 'b'){
     roster:{...(Object.keys(t.roster || {}).length ? t.roster : keep.roster)}, updated:when};
   return true;
 }
+// A spelling fixed in a team's roster reaches every game of that school (boys or girls) kept on this device: each
+// numbered player there takes the corrected name, and the games save to the account, so gamecasts, box scores and
+// stats pages all show it. Numbers only in an old game stay as they were.
+function rosterFix(name, sex, roster, exceptId){
+  const k = teamKey(name), sch = schoolOf(name), fixed = [];
+  if (!k || !roster || !Object.keys(roster).length) return fixed;
+  Object.values(db.games).forEach(x => {
+    if (!x || x.sample || x.foreign || x.id === exceptId || !x.teams || sexOf(x) !== sex) return;
+    ['A', 'H'].forEach(s => {
+      const t = x.teams[s]; if (!t || !(teamKey(t.name) === k || (sch && schoolOf(t.name) === sch))) return;
+      const r = t.roster || (t.roster = {}); let changed = false;
+      Object.entries(roster).forEach(([n, nm]) => { if (r[n] !== undefined && r[n] !== nm){ r[n] = nm; changed = true; } });
+      if (changed && !fixed.includes(x)) fixed.push(x);
+    });
+  });
+  fixed.forEach(x => { x.updated = Date.now(); syncPush(x); });
+  if (fixed.length) persist();
+  return fixed;
+}
 function forgetTeam(k){ teamLib()[k] = {deleted:true, name:'', updated:Date.now()}; }
 function seedTeamLibrary(){
   let added = false;
@@ -3712,7 +3733,10 @@ function saveTeamDialog(oldKey){
   const t = {name, sex:pickedSex('t-sex'), mascot:$('#t-mascot').value.trim(), abbr:($('#t-abbr').value.trim() || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$('#t-color').value, roster:parseRosterText($('#t-roster').value)};
   if (oldKey && oldKey !== libKey(name, t.sex)) forgetTeam(oldKey);
   teamLib()[libKey(name, t.sex)] = {...t, updated:Date.now()};
-  persist(); syncTeams(); openDialog('games'); toast('Team saved');
+  const fixed = rosterFix(name, t.sex, t.roster);
+  persist(); syncTeams(); openDialog('games');
+  if (g && fixed.some(x => x.id === g.id)){ g = db.games[g.id]; refresh(); }
+  toast(fixed.length ? `Team saved · names updated in ${plural2(fixed.length, 'game')}` : 'Team saved');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b || ui.viewer) return;
