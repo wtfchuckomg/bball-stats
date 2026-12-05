@@ -667,6 +667,8 @@ a.btn{text-decoration:none;display:inline-block}
 .qkey.made{color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,var(--line))}
 .qkey.miss{color:var(--bad)}
 .qkey.wide{min-width:52px}
+/* The admin knows the shorthand: no guide for him, in the tracker or on the home page. */
+body.is-admin .cheat, body.is-admin .h-short{display:none}
 .cheat summary{cursor:pointer;font:700 13.5px/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;padding:4px 0;color:var(--muted)}
 .cheat[open] summary{color:var(--ink-2)}
 .cheat table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
@@ -3318,6 +3320,7 @@ async function startSync(){
   authM.onAuthStateChanged(auth, user => {
     if (sync.unsub){ sync.unsub(); sync.unsub = null; }
     sync.user = user; sync.first = true; sync.err = '';
+    document.body.classList.toggle('is-admin', !!user && user.uid === ADMIN_UID);
     try { localStorage.setItem('hoops.scorer', user ? '1' : ''); } catch (e) {}
     sync.state = user ? 'saving' : 'signed-out';
     if (user){ listen(); saveProfile(user); }
@@ -4567,6 +4570,7 @@ async function scorerTools(appM, app){
       if (syncEl) syncEl.innerHTML = user ? `<a class="abtn syncbtn ok" href="./" title="Signed in as ${esc(user.email || '')}"><i></i>Synced</a>`
         : `<a class="abtn syncbtn" href="./?open=games"><i></i>Sign in to sync</a>`;
       if (box) box.innerHTML = links(!!user && user.uid === ADMIN_UID);
+      document.body.classList.toggle('is-admin', !!user && user.uid === ADMIN_UID);
     });
   } catch (e) {}
 }
@@ -4796,7 +4800,7 @@ function pageHome(){
         <li><b>Start the game.</b> New game: both schools, Boys or Girls, and the rosters if you have them (a number and a name on each line). Type the school’s full name, not initials: “El Dorado”, not “ELDO”. Saved schools fill in their roster.</li>
         <li><b>Log every play by both teams,</b> typing shorthand or tapping the number keys. The score, team fouls and the bonus, timeouts, the possession arrow and every stat build themselves.</li>
         <li><b>Finish.</b> End each quarter as it happens (eoq, or the button under the entry box). When the 4th quarter ends with a winner, the game goes Final on every scoreboard. A tie goes to overtime on its own.</li></ol>
-      <h3 class="h-sub">Shorthand</h3>
+      <div class="h-short"><h3 class="h-sub">Shorthand</h3>
       <p>Each team has a letter (or initials when two schools start alike: El Dorado <code>ed</code>, Emporia <code>e</code>). Type each play as one short line and press Enter; the line under the box shows how it will read before you record it.</p>
       <table class="h-codes"><tbody>
         <tr><td><code>e3-2</code> · <code>e3-3</code></td><td>#3 makes a 2 / a 3</td></tr>
@@ -4806,7 +4810,7 @@ function pageHome(){
         <tr><td><code>e3to-ed4s</code> · <code>e3f-ed4</code></td><td>Turnover with a steal / foul on #4</td></tr>
         <tr><td><code>ed tmo60</code> · <code>eoq</code></td><td>Timeout / end of the quarter</td></tr>
         <tr><td><code>ed 22 makes a 3 assisted by ed 5</code></td><td>Or write it out, several plays to a line</td></tr>
-      </tbody></table></section></div></div>`;
+      </tbody></table></div></section></div></div>`;
 }
 /* ---------- Stats (the football site's stats pages, for basketball): player and team leaders, and each player's page ----------
    Everything adds up from the games this side of the season, so a player shows up as soon as one of his games is
