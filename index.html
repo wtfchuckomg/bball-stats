@@ -138,8 +138,64 @@ table.st.stats tr.under td{font:600 11px/1 var(--sans);text-transform:uppercase;
 .c-pills{display:inline-flex;background:#EEEFF1;border-radius:26px;padding:4px;margin:0 0 12px}
 .c-pills button{border:0;background:none;border-radius:22px;padding:9px 16px;font:600 12px/1 var(--sans);color:var(--ink-2);cursor:pointer}
 .c-pills button.on{background:#FFFFFF;color:var(--red);box-shadow:0 1px 5px rgba(0,0,0,.16)}
+/* ---------- the scores strip (football's) ---------- */
+.scores{background:var(--card);border-bottom:1px solid var(--line)}
+.scores-in{max-width:1280px;margin:0 auto;display:flex}
+.sc-wk{flex:none;display:flex;align-items:center;padding:10px 14px 10px 16px;border-right:1px solid var(--line)}
+.sc-wk select,.dayps select{-webkit-appearance:none;appearance:none;border:1px solid var(--line);border-radius:20px;cursor:pointer;padding:8px 30px 8px 12px;font:600 12px/1 var(--sans);color:var(--ink-2);
+  background:#FFFFFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233772DF' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center}
+.sc-wrap{flex:1;min-width:0;position:relative}
+.sc-list{display:flex;overflow-x:auto;position:relative;scrollbar-width:none;height:100%}
+.sc-list::-webkit-scrollbar{display:none}
+.sc-game{flex:none;width:168px;padding:8px 14px 9px;border-right:1px solid var(--line);color:inherit;text-decoration:none}
+.sc-game:hover{background:#F5F6F7}
+.sc-game.cur{background:#F1F5FD;box-shadow:inset 0 -3px 0 var(--blue)}
+.sc-st{display:flex;align-items:center;gap:6px;margin-bottom:5px;white-space:nowrap;font:700 12px/1.2 var(--sans);color:var(--ink-2)}
+.sc-game.live .sc-st{color:var(--red)}
+.sc-row{display:flex;align-items:center;gap:8px;height:24px;font:700 14px/1 var(--sans);color:var(--ink-2)}
+.sc-row.lose{color:var(--muted);font-weight:500}
+.sc-ab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-pts{font-variant-numeric:tabular-nums;min-width:22px;text-align:right}
+.sc-row.won .sc-win{visibility:visible}
+.sc-empty{display:flex;align-items:center;padding:14px 16px;color:var(--muted);font:500 13px/1.3 var(--sans)}
+.sc-arrow{position:absolute;top:0;bottom:0;width:44px;border:0;padding:0;display:grid;place-items:center;color:var(--ink-2);cursor:pointer;z-index:1}
+.sc-arrow.l{left:0;background:linear-gradient(90deg,var(--card) 60%,rgba(255,255,255,0))}
+.sc-arrow.r{right:0;background:linear-gradient(270deg,var(--card) 60%,rgba(255,255,255,0))}
+@media (hover:none){.sc-arrow{display:none}}
+.sc-full{flex:none;display:flex;align-items:center;justify-content:center;text-align:center;width:92px;padding:0 10px;border-left:1px solid var(--line);font:600 12px/1.25 var(--sans);color:var(--blue);text-decoration:none}
+.sc-full:hover{background:#F1F5FD}
+@media (max-width:640px){.sc-wk{padding:8px 8px 8px 10px}.sc-wk select{max-width:120px}.sc-game{width:140px;padding:7px 10px 8px}.sc-row{font-size:13px;gap:6px}.sc-full{width:66px;padding:0 6px;font-size:11px}}
+/* the scoreboard's day picker and side bar */
+.dayps{display:inline-flex;align-items:center;gap:4px}
+.dayjump{width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:#FFFFFF;color:var(--ink-2);font:600 16px/1 var(--sans);cursor:pointer}
+.dayjump:disabled{opacity:.35;cursor:default}
+.bd-grid{display:block}
+.bd-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media (min-width:1200px){.bd-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}}
+.b-rail{display:flex;flex-direction:column;gap:16px;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto;overflow-x:hidden}
+.b-rail .h-rail a{color:inherit;text-decoration:none}
+.rs-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font:400 13px/1.3 var(--sans);font-variant-numeric:tabular-nums}
+.rs-tbl th:nth-child(2),.rs-tbl th:nth-child(3){width:64px}
+.rs-tbl td:first-child{overflow:hidden}
+.rs-tbl td:first-child .tm-name span{overflow:hidden;text-overflow:ellipsis}
+.rs-tbl th{font:600 11px/1 var(--sans);text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 4px}
+.rs-tbl td{padding:6px 4px;border-top:1px dotted var(--line)}
+.rs-tbl .num{text-align:right}
+.rs-tbl .tm-name{font-size:13px}
+/* menus: State › Leagues */
+.navmenu .nm-go{float:right;margin-left:18px;font-weight:600}
+.navmenu .nm-list{max-height:min(66vh,560px);overflow-y:auto;overscroll-behavior:contain}
+.navmenu .nm-back{font-size:13px;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--line);margin-bottom:4px}
+/* home: how it works */
+.h-main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.hm-how p{margin:8px 0 0;font:400 15px/1.5 var(--sans);color:var(--ink)}
+.h-sec{margin:8px 0 4px;font:800 20px/1.2 var(--sans);color:var(--ink-2)}
+.h-sub{margin:18px 0 0;font:700 16px/1.2 var(--sans);color:var(--ink-2)}
+.hm-steps{margin:12px 0 0;padding-left:20px;font:400 15px/1.5 var(--sans);color:var(--ink)}
+.hm-steps li{margin:0 0 8px}
+.hm-how .h-codes{margin-top:10px}
 /* ---------- embed: no site bar, no menu, no tab bar; the host page has its own ---------- */
-.is-embed .sitebar,.is-embed .navbar,.is-embed .lgtabs,.is-embed .sample{display:none!important}
+.is-embed .sitebar,.is-embed .navbar,.is-embed .lgtabs,.is-embed .sample,.is-embed #scores{display:none!important}
 .is-embed body{background:#FFFFFF;padding-bottom:0!important}
 .is-embed .board,.is-embed .gc{padding-top:14px;padding-bottom:10px}
 .is-embed .strip{position:static}
@@ -251,7 +307,7 @@ table.st.stats tr.under td{font:600 11px/1 var(--sans);text-transform:uppercase;
 .sk{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#ECEDEF 25%,#F6F7F8 50%,#ECEDEF 75%);background-size:200% 100%;animation:sk 1.4s ease-in-out infinite}
 .sk-dot{width:20px;height:20px;border-radius:50%;flex:none}
 @keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
-@media (max-width:900px){.hpage{grid-template-columns:1fr}.h-left{display:contents}.hm-hero{order:2}.h-left>.hcard:last-child{order:3}}
+@media (max-width:900px){.hpage{grid-template-columns:1fr}.h-left{display:contents}.h-main{order:2}.h-left>.hcard:last-child{order:3}}
 .tm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 12px}
 .tm-card{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:10px;color:var(--ink-2);text-decoration:none;min-width:0}
 .tm-card:hover{background:#F1F2F3}
@@ -810,6 +866,7 @@ body.viewer .pl:hover{background:none}
   <span>This is a sample game with made-up teams and plays, so you can see how it works.</span>
   <button type="button" data-open="new">Start a real game</button>
 </div>
+<section class="scores" id="scores" aria-label="Scores" hidden></section>
 <div class="foreign" id="foreign" hidden></div>
 <header class="strip" id="sb"></header>
 <nav class="gtabs" id="tabs" aria-label="Game sections">
@@ -2332,7 +2389,7 @@ function refresh(){
   $('#sample').hidden = !g.sample || !!ui.viewer;
   const sb = $('#sharebtn');
   if (sb){ sb.classList.toggle('live', !!g.share); sb.innerHTML = g.share ? '<i></i>Live' : 'Share'; }
-  renderBoard(); renderPad(); renderView(); renderRail(); renderLive(); loadLogos(); renderStart(); renderForeign();
+  renderBoard(); renderPad(); renderView(); renderRail(); renderLive(); loadLogos(); renderStart(); renderForeign(); renderStrip();
   document.title = `${g.teams.A.abbr} ${R.st.score.A}, ${g.teams.H.abbr} ${R.st.score.H} · ${SEX_NAME[sexOf(g)]} Basketball · Kansas Media Stats`;
 }
 let toastT;
@@ -3253,6 +3310,7 @@ async function startSync(){
     const [appM, authM, fsM] = await Promise.race([load, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 12000))]);
     const app = appM.initializeApp(firebaseConfig);
     sync.api = {authM, fsM, auth:await authFor(authM, app), fsdb:fsM.getFirestore(app)};
+    watchPublic(fsM, sync.api.fsdb);   // the scores strip
   } catch (e) { sync.state = 'unavailable'; return renderSync(); }
   const {authM, auth} = sync.api;
   pickPersistence();
@@ -3427,7 +3485,7 @@ async function startViewer(id){
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-`;
     const [appM, fs] = await Promise.all([import(base + 'app.js'), import(base + 'firestore.js')]);
     const app = appM.initializeApp(firebaseConfig);
-    fsM = fs; fsdb = fs.getFirestore(app); scorerTools(appM, app);
+    fsM = fs; fsdb = fs.getFirestore(app); scorerTools(appM, app); watchPublic(fsM, fsdb);
     // On a scorer's device, sign in first: the admin can watch a game that isn't shared, and a scorer his own.
     if (scorerDevice()) viewer.user = await firstUser(app);
   } catch (e) { return viewerMessage('Can’t reach the live game. Check your connection and reload.'); }
@@ -4301,7 +4359,7 @@ const FAN_Q = new URLSearchParams(location.search);
 const FAN_PAGE = FAN_Q.has('home') ? 'home' : FAN_Q.has('player') ? 'player' : FAN_Q.has('stats') ? 'stats' : FAN_Q.has('scores') ? 'scores' : FAN_Q.has('teams') ? 'teams' : FAN_Q.has('standings') ? 'standings' : FAN_Q.has('team') ? 'team' : null;
 const SCOPE_OF = v => ['buco', 'avctl', 'state'].includes(v) ? v : 'state';
 const fan = {on:!!FAN_PAGE, page:FAN_PAGE, scope:SCOPE_OF(FAN_Q.get(FAN_PAGE === 'team' || FAN_PAGE === 'player' ? 'in' : FAN_PAGE)), team:FAN_Q.get('team') || '', remote:{}, err:'', ready:false,
-  league:FAN_Q.get('league') || '', sort:FAN_Q.get('sort') || '', view:FAN_Q.get('view') === 'teams' ? 'teams' : 'players', player:FAN_Q.get('player') || '',
+  league:FAN_Q.get('league') || '', day:FAN_Q.get('day') || '', sort:FAN_Q.get('sort') || '', view:FAN_Q.get('view') === 'teams' ? 'teams' : 'players', player:FAN_Q.get('player') || '',
   // boys or girls: from the link (?g=girls), else what this device last picked, else boys
   sex:FAN_Q.get('g') === 'girls' ? 'g' : FAN_Q.get('g') === 'boys' ? 'b' : (() => { try { return localStorage.getItem('hoops.sex') === 'g' ? 'g' : 'b'; } catch (e) { return 'b'; } })(),
   // nobody picked a side (no ?g= and nothing saved on this device): the first games to load decide it (sexByGames)
@@ -4376,12 +4434,71 @@ const wl = (w, l) => `${w}-${l}`;
 const pctOf = (w, l) => w + l ? w / (w + l) : 0;
 const recOf = (rec, n) => rec[n] || {w:0, l:0, cw:0, cl:0, pf:0, pa:0, streak:''};
 
+/* ---------- the scores strip (the football site's, by day instead of by week) ----------
+   Across the top of every page: one day's games, live first, the day picked from the days that have games, and
+   Full Scoreboard for the page. Boys or girls as the page is (a game's page: that game's side). */
+const dayLabel = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
+const stripScope = () => fan.on && ['scores', 'stats', 'teams', 'standings'].includes(fan.page) ? fan.scope : 'state';
+function gamesFor(sc, sex){ const keep = fan.sex; fan.sex = sex; try { return fanGames().filter(x => inScope(x, sc)); } finally { fan.sex = keep; } }
+// Today when there are games today, else the latest day already played, else the first day coming.
+function defaultDay(G){
+  const today = ymd(new Date()), days = [...new Set(G.map(x => x.day))].sort();
+  if (days.includes(today)) return today;
+  const past = days.filter(d => d <= today);
+  return past.length ? past[past.length - 1] : days[0] || today;
+}
+const byLiveThenName = (a, b) => (b.live - a.live) || ((!!b.sch.A && COUNTY.includes(b.sch.A)) || (!!b.sch.H && COUNTY.includes(b.sch.H))) - ((!!a.sch.A && COUNTY.includes(a.sch.A)) || (!!a.sch.H && COUNTY.includes(a.sch.H)))
+  || String(a.sch.A || a.x.teams.A.name).localeCompare(String(b.sch.A || b.x.teams.A.name));
+function stripCard(G0){
+  const st = G0.st, won = G0.final ? (st.score.A > st.score.H ? 'A' : st.score.H > st.score.A ? 'H' : null) : null, started = G0.final || G0.live || !!G0.x.box;
+  const row = s => { const t = G0.sch[s] ? schoolTeam(G0.sch[s]) : G0.x.teams[s];
+    return `<div class="sc-row${won ? (won === s ? ' won' : ' lose') : ''}">${markFor(t, 20)}<span class="sc-ab">${esc(G0.x.teams[s].abbr || t.abbr || t.name)}</span><span class="sc-pts">${started ? st.score[s] : ''}</span><i class="sc-win"></i></div>`; };
+  const cur = !fan.on && g && g.id === G0.x.id;
+  return `<a class="sc-game${G0.live ? ' live' : ''}${cur ? ' cur' : ''}" href="${gameHref(G0.x)}" title="${esc(`${G0.x.teams.A.name} at ${G0.x.teams.H.name}`)}"><div class="sc-st">${esc(G0.status)}</div>${row('A')}${row('H')}</a>`;
+}
+function renderStrip(){
+  const box = $('#scores'); if (!box || EMBEDDED) return;
+  const sc = stripScope(), sex = fan.on ? fan.sex : (g && !g.sample ? sexOf(g) : fan.sex);
+  const G = fan.ready ? gamesFor(sc, sex) : [];
+  if (!G.length){ box.hidden = true; return; }
+  const days = [...new Set(G.map(x => x.day))].sort(), day = fan.day && days.includes(fan.day) ? fan.day : defaultDay(G);
+  const list = G.filter(x => x.day === day).sort(byLiveThenName);
+  const old = box.querySelector('.sc-list'), keep = old ? old.scrollLeft : 0;
+  const q = `?scores=${sc}&day=${day}&g=${sex === 'g' ? 'girls' : 'boys'}`;
+  box.innerHTML = `<div class="scores-in"><div class="sc-wk"><select id="scday" aria-label="Day">${days.map(d => `<option value="${d}"${d === day ? ' selected' : ''}>${esc(dayLabel(d))}</option>`).join('')}</select></div>
+    <div class="sc-wrap"><div class="sc-list">${list.map(stripCard).join('') || '<div class="sc-empty">No games that day.</div>'}</div>
+      <button type="button" class="sc-arrow l" data-scroll="-1" aria-label="Earlier games"><svg viewBox="0 0 10 18" width="10" height="18"><path d="M9 1L1 9l8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button type="button" class="sc-arrow r" data-scroll="1" aria-label="More games"><svg viewBox="0 0 10 18" width="10" height="18"><path d="M1 1l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+    <a class="sc-full" href="${q}">Full Scoreboard »</a></div>`;
+  box.hidden = false;
+  const L = box.querySelector('.sc-list'); L.scrollLeft = keep;
+  const arrows = () => { const l = box.querySelector('.sc-arrow.l'), r = box.querySelector('.sc-arrow.r'); if (!l) return; l.hidden = L.scrollLeft < 4; r.hidden = L.scrollLeft + L.clientWidth >= L.scrollWidth - 4; };
+  L.addEventListener('scroll', arrows, {passive:true}); arrows();
+}
+document.addEventListener('change', e => {
+  if (e.target.id !== 'scday' && e.target.id !== 'fan-day') return;
+  fan.day = e.target.value; renderStrip();
+  if (fan.on && fan.page === 'scores'){
+    const q = new URLSearchParams(location.search); q.set('day', fan.day);
+    history.replaceState(null, '', `${location.pathname}?${q.toString().replace(/=(?=&|$)/g, '')}`); renderFan();
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-scroll],[data-dayjump]'); if (!b) return;
+  if (b.dataset.scroll){ const L = b.parentElement.querySelector('.sc-list'); L.scrollBy({left:(+b.dataset.scroll) * Math.max(200, L.clientWidth * 0.8), behavior:'smooth'}); return; }
+  const sel = $('#fan-day'); if (!sel) return;
+  const i = sel.selectedIndex + (+b.dataset.dayjump); if (i < 0 || i >= sel.options.length) return;
+  sel.selectedIndex = i; sel.dispatchEvent(new Event('change', {bubbles:true}));
+});
 /* ---------- the menus ---------- */
 const FAN_ITEMS = [['scores', 'Scoreboard'], ['stats', 'Stats'], ['teams', 'Teams'], ['standings', 'Standings']];
 function openMenu(btn){
   const m = $('#navmenu'), sc = btn.dataset.drop, open = btn.getAttribute('aria-expanded') === 'true';
   closeMenu(); if (open) return;
-  m.innerHTML = FAN_ITEMS.map(([k, l]) => `<a role="menuitem" href="?${k}=${sc}" class="${fan.on && fan.page === k && fan.scope === sc ? 'on' : ''}">${l}</a>`).join('');
+  const items = [['scores', 'Scoreboard', `?scores=${sc}`], ['stats', 'Player Stats', `?stats=${sc}`], ['tstats', 'Team Stats', `?stats=${sc}&view=teams`], ['teams', 'Teams', `?teams=${sc}`], ['standings', 'Standings', `?standings=${sc}`]];
+  const on = k => fan.on && fan.scope === sc && (k === 'tstats' ? fan.page === 'stats' && fan.view === 'teams' : k === 'stats' ? fan.page === 'stats' && fan.view !== 'teams' : fan.page === k);
+  m.innerHTML = items.map(([k, l, h]) => `<a role="menuitem" href="${h}" class="${on(k) ? 'on' : ''}">${l}</a>`).join('')
+    + (sc === 'state' ? '<a role="menuitem" href="#leagues" data-nmleagues>Leagues<span class="nm-go">›</span></a>' : '');
   m.setAttribute('aria-label', SCOPE[sc].label);
   m.hidden = false; btn.setAttribute('aria-expanded', 'true');
   const bar = btn.closest('.navbar').getBoundingClientRect(), b = btn.getBoundingClientRect();
@@ -4389,6 +4506,15 @@ function openMenu(btn){
   m.style.left = left + 'px';
 }
 function closeMenu(){ const m = $('#navmenu'); if (m) m.hidden = true; document.querySelectorAll('.navdrop').forEach(b => b.setAttribute('aria-expanded', 'false')); }
+// State › Leagues: the menu turns into the list of leagues, each to its own pages, with a way back.
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-nmleagues],[data-nmback]'); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const m = $('#navmenu');
+  if ('nmback' in a.dataset){ const btn = document.querySelector('.navdrop[data-drop="state"]'); closeMenu(); return openMenu(btn); }
+  m.innerHTML = `<a role="menuitem" href="#" class="nm-back" data-nmback>‹ State</a><div class="nm-list">${KS_LEAGUES.slice().sort((x, y) => x.name.localeCompare(y.name))
+    .map(l => `<a role="menuitem" href="?standings=state&league=${encodeURIComponent(l.id)}" class="${fan.league === l.id ? 'on' : ''}">${esc(l.name)}</a>`).join('')}</div>`;
+}, true);
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.navdrop');
   if (b){ e.preventDefault(); return openMenu(b); }
@@ -4444,6 +4570,17 @@ async function scorerTools(appM, app){
     });
   } catch (e) {}
 }
+// Every shared game, live: the fan pages and the scores strip on every page read them.
+function watchPublic(fsM, fsdb){
+  if (watchPublic.on) return; watchPublic.on = true;
+  fsM.onSnapshot(fsM.query(fsM.collection(fsdb, COLL), fsM.where('public', '==', true)), snap => {
+    const next = {};
+    snap.forEach(d => { const v = d.data(); if (v.deleted || (v.kind && v.kind !== 'game') || !v.json) return; try { const x = JSON.parse(v.json); x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
+    fan.remote = next; fan.err = ''; fan.ready = true;
+    if (fan.on){ sexByGames(); renderFan(); }
+    renderStrip();
+  }, () => { fan.err = 'Shared games can’t be loaded right now.'; fan.ready = true; if (fan.on) renderFan(); });
+}
 async function startFan(){
   ui.viewer = true; document.body.classList.add('viewer', 'bpage');
   $('#board').hidden = false;
@@ -4453,17 +4590,14 @@ async function startFan(){
     const [appM, fsM] = await Promise.all([import(base + 'app.js'), import(base + 'firestore.js')]);
     const app = appM.initializeApp(firebaseConfig), fsdb = fsM.getFirestore(app);
     scorerTools(appM, app);
-    fsM.onSnapshot(fsM.query(fsM.collection(fsdb, COLL), fsM.where('public', '==', true)), snap => {
-      const next = {};
-      snap.forEach(d => { const v = d.data(); if (v.deleted || (v.kind && v.kind !== 'game') || !v.json) return; try { const x = JSON.parse(v.json); x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
-      fan.remote = next; fan.err = ''; fan.ready = true; sexByGames(); renderFan();
-    }, () => { fan.err = 'Shared games can’t be loaded right now.'; fan.ready = true; renderFan(); });
+    watchPublic(fsM, fsdb);
   } catch (e) { fan.err = 'Can’t reach the games. Check your connection and reload.'; fan.ready = true; renderFan(); }
   setInterval(() => { if (fan.page === 'scores' || fan.page === 'team') renderFan(); }, 30000);
 }
 function fanHead(title, extra = ''){
   const sc = fan.scope;
-  const tabs = FAN_ITEMS.map(([k, l]) => `<a href="?${k}=${sc}" class="${fan.page === k ? 'on' : ''}">${l}</a>`).join('');
+  const lg = sc === 'state' && fan.league ? `&league=${encodeURIComponent(fan.league)}` : '';
+  const tabs = FAN_ITEMS.map(([k, l]) => `<a href="?${k}=${sc}${lg}" class="${fan.page === k ? 'on' : ''}">${l}</a>`).join('');
   return `<section class="hcard fan-hd"><div class="fan-top"><h1>${esc(title)}</h1><div class="line">${extra}${sexSwitch()}</div></div><nav class="fan-tabs" aria-label="${esc(SCOPE[sc].label)}">${tabs}</nav></section>`;
 }
 const teamLink = (n, size = 26, sc = fan.scope) => `<a class="tm-name" href="?team=${encodeURIComponent(n)}&in=${sc}">${markFor(schoolTeam(n), size)}<span>${esc(n)}</span></a>`;
@@ -4546,23 +4680,51 @@ function boardGame(G0, recs, sc){
 const skelGames = n => `<section class="hcard sb-daycard" aria-busy="true"><h2 class="bday"><i class="sk" style="width:180px;height:14px"></i></h2>${Array.from({length:n}, () =>
   `<div class="bgame nomid"><div class="b-main">${[70, 55].map(w => `<div class="bt"><div class="bt-team"><i class="sk sk-dot"></i><i class="sk" style="width:${w}%"></i></div></div>`).join('')}</div></div>`).join('')}</section>`;
 function pageScores(){
-  const sc = fan.scope, G = fanGames().filter(x => inScope(x, sc));
-  const days = {};
-  G.forEach(x => { (days[x.day] || (days[x.day] = [])).push(x); });
-  const order = Object.keys(days).sort((a, b) => b.localeCompare(a));
+  const sc = fan.scope, G = fanGames().filter(x => inScope(x, sc)).filter(x => !fan.league || leagueHas(x));
+  const days = [...new Set(G.map(x => x.day))].sort(), day = fan.day && days.includes(fan.day) ? fan.day : defaultDay(G);
   const dayName = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'});
   const recs = recThrough(fanGames());
-  const body = order.length ? order.map(d => `<section class="hcard sb-daycard"><h2 class="bday">${esc(dayName(d))}</h2>${days[d]
-      .sort((a, b) => (b.live - a.live) || String(a.sch.A || a.x.teams.A.name).localeCompare(String(b.sch.A || b.x.teams.A.name))).map(x => boardGame(x, recs, sc)).join('')}</section>`).join('')
+  const list = G.filter(x => x.day === day).sort(byLiveThenName);
+  const picker = days.length ? `<div class="dayps"><button type="button" class="dayjump" data-dayjump="-1" aria-label="Day before"${days.indexOf(day) <= 0 ? ' disabled' : ''}>‹</button>
+    <select class="fan-sel" id="fan-day" aria-label="Day">${days.map(d => `<option value="${d}"${d === day ? ' selected' : ''}>${esc(dayLabel(d))}</option>`).join('')}</select>
+    <button type="button" class="dayjump" data-dayjump="1" aria-label="Day after"${days.indexOf(day) >= days.length - 1 ? ' disabled' : ''}>›</button></div>` : '';
+  const body = list.length ? `<section class="hcard sb-daycard"><h2 class="bday">${esc(dayName(day))}</h2>${list.map(x => boardGame(x, recs, sc)).join('')}</section>`
     : fan.ready ? `<section class="hcard"><p class="fan-note">No ${esc(SCOPE[sc].label === 'State' ? '' : SCOPE[sc].label + ' ')}games yet in ${seasonLabel(SEASON)}.</p></section>` : skelGames(4);
-  return fanHead(`${SCOPE[sc].label} Scoreboard`) + body;
+  return `<div class="bd-grid"><div class="bd-col">${fanHead(`${scopeTitle()} Scoreboard`, picker + leaguePicker())}${body}</div>${boardRail(sc)}</div>`;
+}
+// A league's own pages (State › Leagues): the league's name for a title, its games and its schools.
+const leagueOf = id => KS_LEAGUES.find(l => l.id === id);
+const scopeTitle = () => fan.scope === 'state' && fan.league && leagueOf(fan.league) ? leagueOf(fan.league).name : SCOPE[fan.scope].label;
+const leagueHas = G0 => ['A', 'H'].some(s => G0.sch[s] && SCHOOLS[G0.sch[s]] && SCHOOLS[G0.sch[s]].lid === fan.league);
+// Beside the games on a wide screen, as on the football scoreboard: one group's standings (a different league each
+// visit on State) and the quick links.
+const RAIL_KEY = 'hoops.railLeague';
+function boardRail(sc){
+  if (!matchMedia('(min-width:1200px)').matches) return '';
+  const groups = scopeGroups(sc);
+  let gr = groups[0];
+  if (sc === 'state'){
+    gr = fan.league ? groups.find(x => x.id === fan.league) : null;
+    if (!gr){
+      if (!boardRail.pick){ let last = ''; try { last = localStorage.getItem(RAIL_KEY) || ''; } catch (e) {}
+        const pool = groups.filter(x => x.id !== last); boardRail.pick = pool[Math.floor(Math.random() * pool.length)] || groups[0];
+        try { localStorage.setItem(RAIL_KEY, boardRail.pick.id); } catch (e) {} }
+      gr = boardRail.pick;
+    }
+  } else if (sc === 'avctl'){ if (!boardRail.av) boardRail.av = groups[Math.floor(Math.random() * groups.length)]; gr = boardRail.av; }
+  const rec = records(fanGames(), sc), lbl = SCOPE[sc].recLabel;
+  const rows = gr.teams.map(n => ({n, r:recOf(rec, n)})).sort((a, b) => (pctOf(b.r.cw, b.r.cl) - pctOf(a.r.cw, a.r.cl)) || (pctOf(b.r.w, b.r.l) - pctOf(a.r.w, a.r.l)) || a.n.localeCompare(b.n));
+  const href = sc === 'state' ? `?standings=state&league=${encodeURIComponent(gr.id)}` : `?standings=${sc}`;
+  return `<aside class="b-rail"><section class="hcard"><h2 class="h-rail">${hIcon('stand')}<a href="${href}">${esc(gr.name)}</a></h2>
+      <table class="rs-tbl"><thead><tr><th></th><th class="num">${esc(lbl)}</th><th class="num">Overall</th></tr></thead><tbody>${rows.map(({n, r}) => `<tr><td>${teamLink(n, 20, sc)}</td><td class="num">${wl(r.cw, r.cl)}</td><td class="num">${wl(r.w, r.l)}</td></tr>`).join('')}</tbody></table></section>
+    <section class="hcard"><h2 class="h-rail">${hIcon('link')}Quick Links</h2><nav class="h-links" aria-label="Quick links">${homeLinks().map(([t, h, k]) => `<a href="${esc(h)}">${hIcon(k)}${esc(t)}</a>`).join('')}</nav></section></aside>`;
 }
 function pageTeams(){
   const sc = fan.scope, rec = records(fanGames(), sc);
   const groups = scopeGroups(sc).filter(gr => !fan.league || gr.id === fan.league);
   const card = n => { const r = recOf(rec, n), s0 = SCHOOLS[n] || {};
     return `<a class="tm-card" href="?team=${encodeURIComponent(n)}&in=${sc}">${markFor(schoolTeam(n), 40)}<div><b>${esc(n)}</b><small>${wl(r.w, r.l)}${sc === 'state' && s0.cls ? ` · ${esc(s0.cls)}` : ''}</small></div></a>`; };
-  return fanHead(`${SCOPE[sc].label} Teams`, leaguePicker())
+  return fanHead(`${scopeTitle()} Teams`, leaguePicker())
     + groups.map(gr => `<section class="hcard fan-sec" id="${esc(gr.id || '')}"><h2>${esc(gr.name)}<small>${gr.teams.length}</small></h2><div class="tm-grid">${gr.teams.map(card).join('')}</div></section>`).join('');
 }
 function pageStandings(){
@@ -4577,7 +4739,7 @@ function pageStandings(){
         <td>${wl(r.cw, r.cl)}</td><td>${pctOf(r.cw, r.cl).toFixed(3).replace(/^0/, '')}</td><td>${wl(r.w, r.l)}</td><td>${pctOf(r.w, r.l).toFixed(3).replace(/^0/, '')}</td>
         <td>${r.pf}</td><td>${r.pa}</td><td>${r.streak || '-'}</td></tr>`).join('')}</tbody></table></div></section>`;
   };
-  return fanHead(`${SCOPE[sc].label} Standings`, leaguePicker()) + groups.map(table).join('');
+  return fanHead(`${scopeTitle()} Standings`, leaguePicker()) + groups.map(table).join('');
 }
 function pageTeam(){
   const n = schoolOf(fan.team) || fan.team, s0 = SCHOOLS[n], sc = fan.scope;
@@ -4617,14 +4779,34 @@ function homeBoard(){
   };
   return `<section class="hcard"><div class="ms-top"><h2 class="ms-hd">${SEX_NAME[fan.sex]} Scoreboard</h2>${sexSwitch()}</div><div class="ms-grid">${G.map(game).join('')}</div><a class="ms-all" href="?scores=state">Complete scoreboard</a></section>`;
 }
+const homeLinks = () => [['Butler County Scoreboard', '?scores=buco', 'board'], ['Butler County Stats', '?stats=buco', 'stand'], ['AVCTL Scoreboard', '?scores=avctl', 'board'], ['AVCTL Standings', '?standings=avctl', 'stand'],
+  ['AVCTL Stats', '?stats=avctl', 'stand'], ['State Scoreboard', '?scores=state', 'board'], ['State Standings', '?standings=state', 'stand'], ['State Stats', '?stats=state', 'stand'], ['Game Tracker', './', 'pen'],
+  ['Football Stats', 'https://stats.kansasmediarankings.com/', 'ext'], ['Media Rankings', 'https://kansasmediarankings.com/', 'ext'], ['Pick ’Em', 'https://picks.kansasmediarankings.com', 'ext']];
 function pageHome(){
-  const links = [['Butler County Scoreboard', '?scores=buco', 'board'], ['AVCTL Scoreboard', '?scores=avctl', 'board'], ['State Scoreboard', '?scores=state', 'board'],
-    ['AVCTL Standings', '?standings=avctl', 'stand'], ['State Standings', '?standings=state', 'stand'], ['State Teams', '?teams=state', 'teams'], ['Game Tracker', './', 'pen'],
-    ['Football Stats', 'https://stats.kansasmediarankings.com/', 'ext'], ['Media Rankings', 'https://kansasmediarankings.com/', 'ext'], ['Pick ’Em', 'https://picks.kansasmediarankings.com', 'ext']];
+  const links = homeLinks();
   return `<div class="hpage"><aside class="h-left">${homeBoard()}<section class="hcard"><h2 class="h-rail">${hIcon('link')}Quick Links</h2>
       <nav class="h-links" aria-label="Quick links">${links.map(([t, h, k]) => `<a href="${esc(h)}">${hIcon(k)}${esc(t)}</a>`).join('')}</nav></section></aside>
-    <section class="hcard hm-hero"><span class="h-eyebrow">Kansas Media Stats</span><h1>Track any high school basketball game, live</h1>
-      <div class="h-btns"><a class="h-btn primary" href="./">Start tracking</a><a class="h-btn" href="?scores=state">Scoreboard</a><a class="h-btn" href="?standings=state">Standings</a></div></section></div>`;
+    <div class="h-main"><section class="hcard hm-hero"><span class="h-eyebrow">Kansas Media Stats</span><h1>Track any high school basketball game, live</h1>
+      <div class="h-btns"><a class="h-btn primary" href="./">Start tracking</a><a class="h-btn" href="#how">How it works</a><a class="h-btn" href="?scores=state">Scoreboard</a><a class="h-btn" href="?standings=state">Standings</a></div></section>
+    <section class="hcard hm-how" id="how"><span class="h-eyebrow">How it works</span><h2 class="h-sec">How to track a game</h2>
+      <p>Anyone can keep stats. All it takes is a phone or a laptop, a roster if you can get one, and a view of the floor. You log what happened on each possession; the site does the math.</p>
+      <p><b>You keep stats on both teams, not just yours.</b> One person tracks the whole game, every play by either side, and that one game gives both schools their box score, their team stats and their season numbers.</p>
+      <ol class="hm-steps">
+        <li><b>Sign in.</b> Open the Game Tracker and sign in with Google, so your games follow you to every device and go live.</li>
+        <li><b>Start the game.</b> New game: both schools, Boys or Girls, and the rosters if you have them (a number and a name on each line). Type the school’s full name, not initials: “El Dorado”, not “ELDO”. Saved schools fill in their roster.</li>
+        <li><b>Log every play by both teams,</b> typing shorthand or tapping the number keys. The score, team fouls and the bonus, timeouts, the possession arrow and every stat build themselves.</li>
+        <li><b>Finish.</b> End each quarter as it happens (eoq, or the button under the entry box). When the 4th quarter ends with a winner, the game goes Final on every scoreboard. A tie goes to overtime on its own.</li></ol>
+      <h3 class="h-sub">Shorthand</h3>
+      <p>Each team has a letter (or initials when two schools start alike: El Dorado <code>ed</code>, Emporia <code>e</code>). Type each play as one short line and press Enter; the line under the box shows how it will read before you record it.</p>
+      <table class="h-codes"><tbody>
+        <tr><td><code>e3-2</code> · <code>e3-3</code></td><td>#3 makes a 2 / a 3</td></tr>
+        <tr><td><code>e3-miss2-ed10b-ed13r</code></td><td>#3 misses, blocked by El Dorado’s #10, rebound #13</td></tr>
+        <tr><td><code>e3-2-e5a</code></td><td>A make with an assist by #5</td></tr>
+        <tr><td><code>e3ft-ftm</code> · <code>e3ft2of2</code></td><td>Free throws: made then missed / 2 of 2</td></tr>
+        <tr><td><code>e3to-ed4s</code> · <code>e3f-ed4</code></td><td>Turnover with a steal / foul on #4</td></tr>
+        <tr><td><code>ed tmo60</code> · <code>eoq</code></td><td>Timeout / end of the quarter</td></tr>
+        <tr><td><code>ed 22 makes a 3 assisted by ed 5</code></td><td>Or write it out, several plays to a line</td></tr>
+      </tbody></table></section></div></div>`;
 }
 /* ---------- Stats (the football site's stats pages, for basketball): player and team leaders, and each player's page ----------
    Everything adds up from the games this side of the season, so a player shows up as soon as one of his games is
@@ -4683,7 +4865,7 @@ function pageStats(){
   const body = fan.view === 'teams'
     ? (() => { const rows = T.filter(keep); return rows.length ? statsTable(rows, T_COLS, fan.sort || 'ppg', t => teamLink(t.school, 22, sc)) : ''; })()
     : (() => { const rows = P.filter(keep); return rows.length ? statsTable(rows, P_COLS, fan.sort || 'ppg', p => `<a class="tm-name" href="${playerHref(p.name, p.school, sc)}">${markFor(schoolTeam(p.school), 22)}<span>${esc(p.name)}</span></a>`) : ''; })();
-  return fanHead(`${SCOPE[sc].label} Stats`, leaguePicker())
+  return fanHead(`${scopeTitle()} Stats`, leaguePicker())
     + `<section class="hcard fan-sec">${tabs}${body || (fan.ready ? `<p class="fan-note">No stats yet in ${seasonLabel(SEASON)}.</p>` : skelGames(3))}</section>`;
 }
 document.addEventListener('click', e => {
