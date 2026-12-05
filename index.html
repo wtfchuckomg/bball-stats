@@ -2215,7 +2215,8 @@ function importText(txt){
    then each team's box score on a page of its own, starters first with a *, then the play-by-play. Drawn into #printsheet, the only
    thing on the page while printing. ---------- */
 const psPct = (m, a) => a ? `${(m / a * 100).toFixed(1)}%` : '-';
-const psFull = t => t.mascot && !String(t.name).toLowerCase().endsWith(t.mascot.toLowerCase()) ? `${t.name} ${t.mascot}` : t.name;
+const psName = t => String(t.name || '').replace(/\s*\((g|b|gb|bb|girls?|boys?|w|m)\)\s*$/i, '').replace(/\s+(girls?|boys?)$/i, '') || t.name;   // the sheet's heading already says Boys or Girls
+const psFull = t => t.mascot && !String(psName(t)).toLowerCase().endsWith(t.mascot.toLowerCase()) ? `${psName(t)} ${t.mascot}` : psName(t);
 function psHeader(){
   const T = g.teams, d = gameDay(g);
   return `<div class="ps-kicker">${SEX_NAME[sexOf(g)]} Basketball Box Score</div>
@@ -2228,7 +2229,7 @@ function psLines(){
   const val = (s, i) => st.per > i || st.final ? st.lines[s][i] || 0 : '-';
   return `<h2 class="ps-h">Score by Periods</h2><table class="ps-t ps-ls">
     <thead><tr><th class="l">Team</th>${cols.map(i => `<th>${lab(i)}</th>`).join('')}<th>Total</th></tr></thead>
-    <tbody>${['A', 'H'].map(s => `<tr><td class="l">${esc(T[s].name)}</td>${cols.map(i => `<td>${val(s, i)}</td>`).join('')}<td>${st.score[s]}</td></tr>`).join('')}</tbody></table>`;
+    <tbody>${['A', 'H'].map(s => `<tr><td class="l">${esc(psName(T[s]))}</td>${cols.map(i => `<td>${val(s, i)}</td>`).join('')}<td>${st.score[s]}</td></tr>`).join('')}</tbody></table>`;
 }
 // every roster player plus anyone with a stat; starters (from Setup) first, the rest by number
 const played = (p, five) => (five || []).includes(p.n) || !!p.dq || PL_KEYS.some(k => p[k]);
@@ -2247,7 +2248,7 @@ function psTeam(){
   if (!R.box) rows.push(['Points in the Paint', s => S[s].pip], ['Points off Turnovers', s => S[s].pot], ['2nd Chance Points', s => S[s].scp], ['Fast Break Points', s => S[s].fbp]);
   if ((T.A.starters || []).length || (T.H.starters || []).length) rows.push(['Bench Points', bench]);
   return `<h2 class="ps-h">Team Statistics</h2><table class="ps-t ps-ts">
-    <thead><tr><th>${esc(T.A.name)}</th><th></th><th>${esc(T.H.name)}</th></tr></thead>
+    <thead><tr><th>${esc(psName(T.A))}</th><th></th><th>${esc(psName(T.H))}</th></tr></thead>
     <tbody>${rows.map(([l, f]) => `<tr><td>${f('A')}</td><td class="lab">${l}</td><td>${f('H')}</td></tr>`).join('')}</tbody></table>`;
 }
 // 1st half / 2nd half (overtime goes with the 2nd) / game, from a replay stopped where the 2nd half starts
@@ -2256,7 +2257,7 @@ function psHalves(){
   const ru = R.ru, cut = R.log.findIndex(e => e.per > ru.n / 2);
   const h1 = (cut < 0 ? R : replay(g, cut)).S.team, G = R.S.team;
   const h2 = s => Object.fromEntries(['fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta'].map(k => [k, G[s][k] - h1[s][k]]));
-  const side = s => `<div><div class="ps-tm">${esc(g.teams[s].name)}</div><table class="ps-t ps-hv">
+  const side = s => `<div><div class="ps-tm">${esc(psName(g.teams[s]))}</div><table class="ps-t ps-hv">
     <thead><tr><th class="l">Shooting %</th><th>1st Half</th><th>2nd Half</th><th>Game</th></tr></thead>
     <tbody>${[['Total FG%', 'fgm', 'fga'], ['3-Pt. FG%', 'tpm', 'tpa'], ['Free Throw%', 'ftm', 'fta']].map(([l, m, a]) =>
       `<tr><td class="l">${l}</td><td>${psPct(h1[s][m], h1[s][a])}</td><td>${psPct(h2(s)[m], h2(s)[a])}</td><td>${psPct(G[s][m], G[s][a])}</td></tr>`).join('')}</tbody></table></div>`;
@@ -2268,7 +2269,7 @@ function psBox(s){
   const row = p => [`${p.fgm}-${p.fga}`, `${p.tpm}-${p.tpa}`, `${p.ftm}-${p.fta}`, p.oreb, p.dreb, p.reb, p.pf, p.pts, p.ast, p.to, p.blk, p.stl];
   const tm = row(Object.fromEntries(PL_KEYS.map(k => [k, t[k] - sum(k)])));   // team rebounds, turnovers, fouls and any points with no player
   const no = p => /^\d+$/.test(p.n) ? `#${p.n}` : '';
-  return `<section class="ps-page"><h2 class="ps-h">${esc(T.name)}</h2><table class="ps-t ps-bx">
+  return `<section class="ps-page"><h2 class="ps-h">${esc(psName(T))}</h2><table class="ps-t ps-bx">
     <thead><tr><th class="l">#</th><th class="l">Player Name</th>${['FGM-A', '3PM-A', 'FTM-A', 'OREB', 'DREB', 'REB', 'PF', 'TP', 'AST', 'TO', 'BLK', 'STL'].map(h => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${list.map(p => `<tr><td class="l">${no(p)}</td><td class="l">${esc(PT(s, p.n))}${five.includes(p.n) ? '*' : ''}</td>${row(p).map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}
       <tr><td class="l">#TM</td><td class="l">TEAM</td>${tm.map(v => `<td>${v}</td>`).join('')}</tr></tbody>
@@ -2284,7 +2285,7 @@ function psPbp(){
   for (const e of R.log){
     if (e.per !== per){
       h += `${per != null ? '</tbody></table>' : ''}<div class="ps-gt">${perName(e.per, R.ru)}</div><table class="ps-t ps-pbp">
-        <thead><tr><th class="l">Time</th><th class="l">${esc(T.A.name)}</th><th class="c">Score</th><th class="l">${esc(T.H.name)}</th></tr></thead><tbody>`;
+        <thead><tr><th class="l">Time</th><th class="l">${esc(psName(T.A))}</th><th class="c">Score</th><th class="l">${esc(psName(T.H))}</th></tr></thead><tbody>`;
       per = e.per;
     }
     const prev = e.i ? R.log[e.i - 1] : null, sc = prev ? prev.A !== e.A || prev.H !== e.H : !!(e.A || e.H);
@@ -2463,6 +2464,7 @@ document.addEventListener('click', e => {
   if (d.rp) return rpAct(d.rp);   // anyone: the Gamecast's Replay
   if ('close' in d) return closeDialog();
   if (d.filter || d.freset) return;   // the play-by-play filters, handled with the views
+  if ('print' in d) return printAll();   // anyone: the game page's Print
   if (ui.viewer) return;
   if (d.open){ if (d.open === 'new' && g.sample && !ui.start){ /* fine */ } return openDialog(d.open); }
   if (d.qkey) return insertKey(d.qkey);
