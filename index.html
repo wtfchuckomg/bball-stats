@@ -1183,11 +1183,23 @@ function joinPhrases(s){ let t = ' ' + s.toLowerCase() + ' '; for (const [re, to
 // Each team's one-letter key. One the scorer chose in Setup wins; otherwise a letter from the school's own name that the
 // other school can't claim: Derby vs Dodge City is d and c, Andover vs Andover Central a and c, Wichita North vs
 // Wichita South n and s, Blue Valley vs Blue Valley North b and n. V and H only when nothing in the names tells them apart.
+// A key can't be a word the shorthand already reads (to, ft, tf, of…).
+const keyOk = k => /^[a-z]{1,3}$/.test(k) && !(k.length > 1 && (ACT_OF[k] || CONNECT.has(k) || END_WORDS.includes(k) || ['ot', 'team'].includes(k)));
 function teamKeys(TA, TH){
-  const own = t => { const k = String((t && t.key) || '').toLowerCase(); return /^[a-z]$/.test(k) ? k : ''; };
+  const own = t => { const k = String((t && t.key) || '').toLowerCase().trim(); return keyOk(k) ? k : ''; };
   let ka = own(TA), kh = own(TH);
   if (ka && kh && ka !== kh) return {A:ka, H:kh};
   const words = t => String((t && t.name) || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w && !/^(high|school|hs|the|of|girls?|boys?)$/.test(w));
+  // Same first letter: a school with a two- or three-word name goes by its initials (El Dorado ed, Dodge City dc,
+  // Wichita North wn), a one-word name keeps its letter (Emporia e)
+  if (!ka && !kh){
+    const wa = words(TA), wh = words(TH), fa = (wa[0] || '')[0], fh = (wh[0] || '')[0];
+    if (fa && fa === fh){
+      const ini = w => w.length > 1 && w.length <= 3 ? w.map(x => x[0]).join('') : '';
+      const xa = ini(wa) || fa, xh = ini(wh) || fh;
+      if (xa !== xh && keyOk(xa) && keyOk(xh) && !xa.startsWith(xh) && !xh.startsWith(xa) || (xa !== xh && keyOk(xa) && keyOk(xh) && (xa.length === 1 || xh.length === 1))) return {A:xa, H:xh};
+    }
+  }
   const cands = t => { const w = words(t), ab = String((t && t.abbr) || '').toLowerCase().replace(/[^a-z]/g, '');
     return [...new Set([...w.map(x => x[0]), ...ab, ...w.join('')])]; };
   const ca = cands(TA), ch = cands(TH), ia = new Set(words(TA).map(x => x[0])), ih = new Set(words(TH).map(x => x[0]));
@@ -1956,7 +1968,7 @@ function dlgSetup(isNew){
       <div class="fld"><label class="eyebrow" for="s-${s}-name">School</label><input class="inp" id="s-${s}-name" list="teamlib" autocomplete="off" value="${esc(src.teams[s].name)}" placeholder="${s === 'A' ? 'Visiting school' : 'Home school'}"></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-mascot">Mascot</label><input class="inp" id="s-${s}-mascot" value="${esc(src.teams[s].mascot || '')}" placeholder="e.g. Bulldogs"></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-abbr">Short</label><input class="inp" id="s-${s}-abbr" maxlength="5" value="${esc(src.teams[s].abbr)}" placeholder="${s === 'A' ? 'VIS' : 'HOME'}"></div>
-      <div class="fld fld-key"><label class="eyebrow" for="s-${s}-key">Letter</label><input class="inp" id="s-${s}-key" maxlength="1" autocomplete="off" autocapitalize="off" value="${esc(src.teams[s].key || '')}" placeholder="${esc(isNew ? '' : teamKeys(src.teams.A, src.teams.H)[s])}"></div>
+      <div class="fld fld-key"><label class="eyebrow" for="s-${s}-key">Letters</label><input class="inp" id="s-${s}-key" maxlength="3" autocomplete="off" autocapitalize="off" value="${esc(src.teams[s].key || '')}" placeholder="${esc(isNew ? '' : teamKeys(src.teams.A, src.teams.H)[s])}"></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-color">Color</label><input type="color" id="s-${s}-color" value="${esc(src.teams[s].color)}"></div></div>
       <div class="row"><div class="fld"><label class="eyebrow" for="s-${s}-rec">Record, optional</label><input class="inp" id="s-${s}-rec" maxlength="9" autocomplete="off" value="${esc(src.teams[s].rec || '')}" placeholder="5-2"></div></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-roster">Roster, optional · one player per line, number then name</label>
@@ -1983,7 +1995,7 @@ function saveSetup(isNew){
   const v = id => $('#' + id).value.trim();
   const team = (s, def) => {
     const name = v(`s-${s}-name`) || def;
-    return {name, mascot:v(`s-${s}-mascot`), abbr:(v(`s-${s}-abbr`) || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$(`#s-${s}-color`).value, key:(v(`s-${s}-key`).toLowerCase().match(/^[a-z]$/) || [''])[0], roster:parseRosterText($(`#s-${s}-roster`).value), rec:v(`s-${s}-rec`).slice(0, 9),
+    return {name, mascot:v(`s-${s}-mascot`), abbr:(v(`s-${s}-abbr`) || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$(`#s-${s}-color`).value, key:keyOk(v(`s-${s}-key`).toLowerCase()) ? v(`s-${s}-key`).toLowerCase() : '', roster:parseRosterText($(`#s-${s}-roster`).value), rec:v(`s-${s}-rec`).slice(0, 9),
       starters:[...new Set((v(`s-${s}-starters`).match(/\d+/g) || []).map(n => n === '00' ? n : String(+n)))]};
   };
   const fmtBtn = $('#s-fmt [aria-pressed="true"]'), fmt = fmtBtn ? fmtBtn.dataset.fmt : 'q';
