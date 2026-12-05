@@ -2231,10 +2231,11 @@ function psLines(){
     <tbody>${['A', 'H'].map(s => `<tr><td class="l">${esc(T[s].name)}</td>${cols.map(i => `<td>${val(s, i)}</td>`).join('')}<td>${st.score[s]}</td></tr>`).join('')}</tbody></table>`;
 }
 // every roster player plus anyone with a stat; starters (from Setup) first, the rest by number
+const played = (p, five) => (five || []).includes(p.n) || !!p.dq || PL_KEYS.some(k => p[k]);
 function psPlayers(s){
   const T = g.teams[s], five = T.starters || [];
-  const all = {...Object.fromEntries(Object.keys(T.roster || {}).map(n => [n, Object.assign(zeros(PL_KEYS), {n})])), ...R.S.pl[s]};
-  const list = Object.values(all).filter(p => p.n !== 'team').sort((a, b) => (+a.n) - (+b.n));
+  const all = {...Object.fromEntries(five.map(n => [n, Object.assign(zeros(PL_KEYS), {n})])), ...R.S.pl[s]};
+  const list = Object.values(all).filter(p => p.n !== 'team' && played(p, five)).sort((a, b) => (+a.n) - (+b.n));
   return [...list.filter(p => five.includes(p.n)), ...list.filter(p => !five.includes(p.n))];
 }
 function psTeam(){
@@ -2832,9 +2833,9 @@ const BOX_COLS = ['PTS', 'FG', '3PT', 'FT', 'OREB', 'DREB', 'REB', 'AST', 'STL',
 const boxRow = p => [p.pts, `${p.fgm}-${p.fga}`, `${p.tpm}-${p.tpa}`, `${p.ftm}-${p.fta}`, p.oreb, p.dreb, p.reb, p.ast, p.stl, p.blk, p.to, p.pf];
 function boxTable(s, S = R.S){
   const T = g.teams, t = S.team[s];
-  // everyone on the roster shows, with zeros until they do something
-  const all = {...Object.fromEntries(Object.keys(T[s].roster || {}).map(n => [n, Object.assign(zeros(PL_KEYS), {n})])), ...S.pl[s]};
-  const rows = Object.values(all).sort((a, b) => b.pts - a.pts || b.reb - a.reb || b.ast - a.ast || (+a.n) - (+b.n));
+  // a player shows once he's in the books (any stat, a starter, or fouled out/ejected), not before (Chuck, 2026-12-04)
+  const all = S.pl[s];
+  const rows = Object.values(all).filter(p => played(p, T[s].starters)).sort((a, b) => b.pts - a.pts || b.reb - a.reb || b.ast - a.ast || (+a.n) - (+b.n));
   // starters set in Setup get their own section, then reserves, both in number order; otherwise one list
   const five = T[s].starters || [];
   const starters = five.map(n => all[n] || Object.assign(zeros(PL_KEYS), {n})).sort((a, b) => a.n - b.n);
