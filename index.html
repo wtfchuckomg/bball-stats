@@ -4303,7 +4303,18 @@ const SCOPE_OF = v => ['buco', 'avctl', 'state'].includes(v) ? v : 'state';
 const fan = {on:!!FAN_PAGE, page:FAN_PAGE, scope:SCOPE_OF(FAN_Q.get(FAN_PAGE === 'team' || FAN_PAGE === 'player' ? 'in' : FAN_PAGE)), team:FAN_Q.get('team') || '', remote:{}, err:'', ready:false,
   league:FAN_Q.get('league') || '', sort:FAN_Q.get('sort') || '', view:FAN_Q.get('view') === 'teams' ? 'teams' : 'players', player:FAN_Q.get('player') || '',
   // boys or girls: from the link (?g=girls), else what this device last picked, else boys
-  sex:FAN_Q.get('g') === 'girls' ? 'g' : FAN_Q.get('g') === 'boys' ? 'b' : (() => { try { return localStorage.getItem('hoops.sex') === 'g' ? 'g' : 'b'; } catch (e) { return 'b'; } })()};
+  sex:FAN_Q.get('g') === 'girls' ? 'g' : FAN_Q.get('g') === 'boys' ? 'b' : (() => { try { return localStorage.getItem('hoops.sex') === 'g' ? 'g' : 'b'; } catch (e) { return 'b'; } })(),
+  // nobody picked a side (no ?g= and nothing saved on this device): the first games to load decide it (sexByGames)
+  sexAuto:!FAN_Q.has('g') && (() => { try { return !localStorage.getItem('hoops.sex'); } catch (e) { return true; } })()};
+// With no side picked, open on the one with a game live right now, else the one with the latest game.
+function sexByGames(){
+  if (!fan.sexAuto) return; fan.sexAuto = false;
+  const keep = fan.sex, pickFor = k => { fan.sex = k; const G = fanGames().filter(x => inScope(x, fan.scope === 'state' || fan.page === 'home' ? 'state' : fan.scope)); fan.sex = keep; return G; };
+  const B = pickFor('b'), G = pickFor('g'), live = L => L.some(x => x.live), last = L => L.reduce((m, x) => x.day > m ? x.day : m, '');
+  if (live(G) && !live(B)) fan.sex = 'g';
+  else if (live(B) && !live(G)) fan.sex = 'b';
+  else if (!live(B) && last(G) > last(B)) fan.sex = 'g';
+}
 // The Boys | Girls switch: the same page for the other side, with the choice in its link.
 function sexSwitch(){
   const href = k => { const q = new URLSearchParams(location.search); q.set('g', k === 'g' ? 'girls' : 'boys'); return `?${q.toString().replace(/=(?=&|$)/g, '')}`; };
@@ -4445,7 +4456,7 @@ async function startFan(){
     fsM.onSnapshot(fsM.query(fsM.collection(fsdb, COLL), fsM.where('public', '==', true)), snap => {
       const next = {};
       snap.forEach(d => { const v = d.data(); if (v.deleted || (v.kind && v.kind !== 'game') || !v.json) return; try { const x = JSON.parse(v.json); x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
-      fan.remote = next; fan.err = ''; fan.ready = true; renderFan();
+      fan.remote = next; fan.err = ''; fan.ready = true; sexByGames(); renderFan();
     }, () => { fan.err = 'Shared games can’t be loaded right now.'; fan.ready = true; renderFan(); });
   } catch (e) { fan.err = 'Can’t reach the games. Check your connection and reload.'; fan.ready = true; renderFan(); }
   setInterval(() => { if (fan.page === 'scores' || fan.page === 'team') renderFan(); }, 30000);
