@@ -710,6 +710,12 @@ dialog.fallback[open]{display:block;position:fixed;top:50%;left:50%;transform:tr
 .gitem b{font:700 16px/1.1 var(--cond);text-transform:uppercase;color:var(--ink-2)}
 .gitem .meta{font-size:12.5px;color:var(--muted)}
 .gitem .acts{display:flex;gap:6px}
+/* the Teams window: every school, boys or girls */
+.tm-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:6px}
+.tm-top .seg{flex-wrap:nowrap}
+.tm-row{grid-template-columns:28px minmax(0,1fr) auto}
+.tm-row .tlogo,.tm-row .tmono{display:block}
+.tm-none{padding:14px 0;color:var(--muted)}
 .cur-tag{font:700 11px/1 var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--good);margin-left:6px}
 .acct{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border-radius:8px;padding:11px 12px}
 .acct > div{flex:1 1 260px;min-width:0}
@@ -852,6 +858,7 @@ body.viewer .pl:hover{background:none}
       <div class="abtns">
         <button class="abtn" data-open="share" id="sharebtn">Share</button>
         <button class="abtn" data-open="games">Games</button>
+        <button class="abtn" data-open="teams">Teams</button>
         <button class="abtn" data-open="setup">Setup</button>
         <button class="abtn" data-open="export">Export</button>
       </div>
@@ -2006,8 +2013,9 @@ const LOCKED_DLG = ['new', 'box', 'boxedit'];
 function openDialog(kind){
   if (signedOutLock() && (LOCKED_DLG.includes(kind) || (kind === 'setup' && !(g && g.sample)))){ toast('Sign in to keep stats'); kind = 'games'; }
   ui.dlg = kind; ui.confirm = null;
-  dlg().innerHTML = kind === 'games' ? dlgGames() : kind === 'export' ? dlgExport() : kind === 'share' ? dlgShare() : kind === 'team' ? dlgTeam(ui.teamKey) : kind === 'filter' ? dlgFilter(ui.filterKind)
+  dlg().innerHTML = kind === 'games' ? dlgGames() : kind === 'teams' ? dlgTeams() : kind === 'export' ? dlgExport() : kind === 'share' ? dlgShare() : kind === 'team' ? dlgTeam(ui.teamKey) : kind === 'filter' ? dlgFilter(ui.filterKind)
     : kind === 'box' ? dlgBox(null) : kind === 'boxedit' ? dlgBox(g) : kind === 'others' ? dlgOthers() : dlgSetup(kind === 'new');
+  if (kind === 'teams') filterTeams();
   if (!dlg().hasAttribute('open')) showDialog();
 }
 function showDialog(){
@@ -2041,7 +2049,7 @@ function dlgSetup(isNew){
       <div class="fld"><label class="eyebrow" for="s-ot">Overtime, minutes</label><input class="inp" id="s-ot" inputmode="numeric" value="${ru.ot}"></div>
       <div class="fld"><label class="eyebrow" for="s-date">Game date</label><input class="inp" type="date" id="s-date" value="${isNew ? ymd(new Date()) : ymd(gameDay(g))}"></div></div>
       <p class="hint" id="s-rulehint">${ruleHint(ru.fmt)}</p></div></div>
-    <datalist id="teamlib">${savedTeams().map(t => `<option value="${esc(t.name)}"></option>`).join('')}</datalist>
+    ${schoolDatalist()}
     <div class="dlg-ft"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-save-setup="${isNew ? 1 : 0}">${isNew ? 'Start game' : 'Save'}</button></div>`;
 }
 const ruleHint = fmt => fmt === 'wc'
@@ -2074,7 +2082,7 @@ function dlgGames(){
     return `<div class="gitem"><div><b>${esc(x.teams.A.abbr)} ${r.st.score.A} at ${esc(x.teams.H.abbr)} ${r.st.score.H}</b><span class="cur-tag sx">${SEX_NAME[sexOf(x)]}</span>${x.id === g.id ? '<span class="cur-tag">Open</span>' : ''}${x.sample ? '<span class="cur-tag" style="color:var(--flag-ink)">Sample</span>' : ''}
       <div class="meta">${esc(x.teams.A.name)} at ${esc(x.teams.H.name)} · ${gameDay(x).toLocaleDateString()} · ${r.st.final ? 'Final' : perName(r.st.per, r.ru)} · ${x.box ? 'box score' : plural2(x.plays.length, 'play')}</div></div>
       <div class="acts">${x.id !== g.id ? `<button class="btn small" data-open-game="${x.id}">Open</button>` : ''}<button class="btn small danger" data-del-game="${x.id}">${ui.confirm === 'g:' + x.id ? 'Tap again' : 'Delete'}</button></div></div>`; }).join('');
-  return `${dlgHead('Games')}<div class="dlg-bd">${syncBlock()}${isAdmin() ? '<div class="line"><button class="btn small" data-open="others">All Games (every scorer)</button></div>' : ''}<div class="grp"><h3>Games</h3><div class="glist">${items}</div></div>${teamsBlock()}
+  return `${dlgHead('Games')}<div class="dlg-bd">${syncBlock()}${isAdmin() ? '<div class="line"><button class="btn small" data-open="others">All Games (every scorer)</button></div>' : ''}<div class="grp"><h3>Games</h3><div class="glist">${items}</div></div>
     <p class="hint">Every game is saved in this browser${sync.user ? ' and to your Google account' : ''}. Export makes a backup you can keep anywhere.</p></div>
     <div class="dlg-ft"><button class="btn" data-open="box">Enter a box score</button><button class="btn primary" data-open="new">New game</button></div>`;
 }
@@ -2098,7 +2106,7 @@ function dlgBox(x){
     <div class="grp"><h3>Game</h3><div class="row">
       ${sexSeg(ru.sex)}<div class="fld"><span class="eyebrow">Periods</span><div class="seg" id="s-fmt">${[['q', 'Four quarters'], ['h', 'Two halves'], ['wc', 'Women’s college']].map(([m, l]) => `<button type="button" data-fmt="${m}" data-nohint="1" aria-pressed="${ru.fmt === m}">${l}</button>`).join('')}</div></div>
       <div class="fld"><label class="eyebrow" for="s-date">Game date</label><input class="inp" type="date" id="s-date" value="${esc(src.date || ymd(new Date()))}"></div></div></div></div>
-    <datalist id="teamlib">${savedTeams().map(t => `<option value="${esc(t.name)}"></option>`).join('')}</datalist>
+    ${schoolDatalist()}
     <div class="dlg-ft"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-save-box="${x ? x.id : ''}">Save box score</button></div>`;
 }
 // Each player's line to numbers. Pairs (5-11) are FG, 3P, FT in that order (one pair alone is FT, two are FG and FT);
@@ -3701,7 +3709,12 @@ const teamLib = () => db.teams || (db.teams = {});
 const savedTeams = () => Object.values(teamLib()).filter(t => !t.deleted && t.name).sort((a, b) => a.name.localeCompare(b.name) || (a.sex === 'g') - (b.sex === 'g'));
 // A school's boys and girls are two saved teams (different rosters): the girls' key ends in --girls.
 const libKey = (name, sex) => teamKey(name) + (sex === 'g' ? '--girls' : '');
-function findTeam(name, sex = 'b'){ const t = teamLib()[libKey(name, sex)]; return t && !t.deleted ? t : null; }
+function findTeam(name, sex = 'b'){
+  const t = teamLib()[libKey(name, sex)]; if (t && !t.deleted) return t;
+  // "Free State", "Lawrence Free State", "Free State (G)": one school, one saved team per side
+  const sch = typeof schoolOf === 'function' && schoolOf(name); if (!sch) return null;
+  return savedTeams().filter(x => (x.sex === 'g' ? 'g' : 'b') === sex && schoolOf(x.name) === sch).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0] || null;
+}
 const rosterToText = r => Object.entries(r || {}).sort((a, b) => a[0] - b[0]).map(([n, v]) => `${n} ${v}`).join('\n');
 function parseRosterText(txt){
   const o = {};
@@ -3766,30 +3779,64 @@ function mergeTeams(json){
     if (b && (!a || (b.updated || 0) > (a.updated || 0))){ lib[k] = b; changed = true; }
     else if (a && (!b || (a.updated || 0) > (b.updated || 0))) mineNewer = true;
   }
-  if (changed){ persist(); if (ui.dlg === 'games' && dlg().open) dlg().innerHTML = dlgGames(); }
+  if (changed){ persist(); if (ui.dlg === 'teams' && dlg().open && !(document.activeElement && document.activeElement.id === 'tm-q')) redrawTeams(); }
   if (mineNewer) syncTeams(0);
 }
-function teamsBlock(){
-  const list = savedTeams();
-  return `<div class="grp"><h3>Saved teams</h3>
-    <p class="hint">A school's short name, color and roster are saved whenever you set up a game. Type a saved school's name in a new game and they fill in.</p>
-    ${list.length ? `<div class="glist">${list.map(t => { const k = libKey(t.name, t.sex);
-      return `<div class="gitem"><div><b>${esc(t.name)}</b><span class="cur-tag">${SEX_NAME[t.sex === 'g' ? 'g' : 'b']}</span><div class="meta">${esc(t.abbr || '')}${t.mascot ? ' · ' + esc(t.mascot) : ''} · ${plural2(Object.keys(t.roster || {}).length, 'player')}</div></div>
-        <div class="acts"><button class="btn small" data-team-edit="${esc(k)}">Edit</button><button class="btn small danger" data-team-del="${esc(k)}">${ui.confirm === 't:' + k ? 'Tap again' : 'Delete'}</button></div></div>`; }).join('')}</div>`
-      : '<p class="hint">No saved teams yet.</p>'}
-    <div class="line"><button class="btn small" data-team-edit="">Add a team</button></div></div>`;
+// The Teams window (Chuck, 2026-12-06): every Kansas school, boys and girls kept apart, so anyone can save a roster
+// for any of them before the game. Schools saved under another spelling sit in that school's row; made-up ones follow.
+const teamSex = () => ui.teamSex === 'g' ? 'g' : 'b';
+function teamRowsFor(sex){
+  const rows = {}, extra = [];
+  Object.keys(SCHOOLS).forEach(n => { rows[n] = {name:n, s0:SCHOOLS[n], saved:null}; });
+  savedTeams().filter(t => (t.sex === 'g' ? 'g' : 'b') === sex).forEach(t => {
+    const n = SCHOOLS[t.name] ? t.name : schoolOf(t.name);
+    if (n && rows[n]){ if (!rows[n].saved || (t.updated || 0) > (rows[n].saved.updated || 0)) rows[n].saved = t; }
+    else extra.push({name:t.name, s0:{}, saved:t});
+  });
+  return [...Object.values(rows), ...extra].sort((a, b) => a.name.localeCompare(b.name));
+}
+function teamRow(r, sex){
+  const t = r.saved, k = t ? libKey(t.name, sex) : '', n = t ? Object.keys(t.roster || {}).length : 0;
+  const mark = markFor(Object.assign(schoolTeam(r.name), t ? {abbr:t.abbr || undefined, color:t.color} : {}), 28).replace('<img ', '<img loading="lazy" ');
+  const meta = [r.s0.cls, r.s0.city, t ? plural2(n, 'player') : ''].filter(Boolean).map(esc).join(' · ');
+  const q = logoSlug([r.name, t && t.name, r.s0.city, r.s0.league].filter(Boolean).join(' '));
+  return `<div class="gitem tm-row" data-tmq="${esc(q)}">${mark}<div><b>${esc(r.name)}</b><div class="meta">${meta}</div></div>
+    <div class="acts">${t ? `<button class="btn small" data-team-edit="${esc(k)}">Roster</button><button class="btn small danger" data-team-del="${esc(k)}">${ui.confirm === 't:' + k ? 'Tap again' : 'Delete'}</button>`
+      : `<button class="btn small" data-team-new="${esc(r.name)}">Add roster</button>`}</div></div>`;
+}
+function dlgTeams(){
+  const sex = teamSex(), rows = teamRowsFor(sex);
+  return `${dlgHead('Teams')}<div class="dlg-bd"><div class="tm-top"><div class="seg" id="tm-sex">${['b', 'g'].map(k => `<button type="button" data-tmsex="${k}" aria-pressed="${sex === k}">${SEX_NAME[k]}</button>`).join('')}</div>
+      <input class="inp" id="tm-q" type="search" autocomplete="off" placeholder="Find a school" value="${esc(ui.teamQ || '')}"></div>
+    <div class="glist" id="tm-list">${rows.map(r => teamRow(r, sex)).join('')}</div><div class="tm-none" id="tm-none" hidden>No school by that name.</div>
+    <div class="line"><button class="btn small" data-team-edit="">Add a school</button></div></div>
+    <div class="dlg-ft"><button type="button" class="btn" data-open="games">Games</button><button type="button" class="btn primary" data-close>Done</button></div>`;
+}
+function filterTeams(){
+  const q = logoSlug(ui.teamQ || ''), list = $('#tm-list'); if (!list) return;
+  let shown = 0;
+  list.querySelectorAll('[data-tmq]').forEach(el => { const on = !q || el.dataset.tmq.includes(q); el.hidden = !on; if (on) shown++; });
+  const none = $('#tm-none'); if (none) none.hidden = shown > 0;
+}
+function redrawTeams(){ dlg().innerHTML = dlgTeams(); filterTeams(); }
+document.addEventListener('input', e => { if (e.target.id === 'tm-q'){ ui.teamQ = e.target.value; filterTeams(); } });
+// Every school for the school boxes' type-ahead, plus schools saved under names of their own.
+function schoolDatalist(){
+  const names = [...new Set([...Object.keys(SCHOOLS), ...savedTeams().map(t => t.name)])].sort((a, b) => a.localeCompare(b));
+  return `<datalist id="teamlib">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
 }
 function dlgTeam(key){
-  const lt = key && teamLib()[key], t = (lt && !lt.deleted && lt) || {name:'', mascot:'', abbr:'', color:'#1F4E9C', roster:{}};
+  const lt = key && teamLib()[key], nw = !key && ui.teamNew, lg = nw && (logoLib.list || []).find(x => x.name === (SCHOOLS[nw.name] || {}).logo || x.name === nw.name);
+  const t = (lt && !lt.deleted && lt) || (nw ? {name:nw.name, sex:nw.sex, mascot:(lg && lg.mascot) || '', abbr:'', color:'#1F4E9C', roster:{}} : {name:'', sex:teamSex(), mascot:'', abbr:'', color:'#1F4E9C', roster:{}});
   return `${dlgHead(key ? 'Edit team' : 'Add a team')}<div class="dlg-bd"><div class="grp"><div class="teamset">
-      <div class="fld"><label class="eyebrow" for="t-name">School</label><input class="inp" id="t-name" value="${esc(t.name)}" placeholder="School name"></div>
+      <div class="fld"><label class="eyebrow" for="t-name">School</label><input class="inp" id="t-name" list="teamlib" autocomplete="off" value="${esc(t.name)}" placeholder="School name">${schoolDatalist()}</div>
       <div class="fld"><label class="eyebrow" for="t-mascot">Mascot</label><input class="inp" id="t-mascot" value="${esc(t.mascot || '')}" placeholder="e.g. Bulldogs"></div>
       <div class="fld"><label class="eyebrow" for="t-abbr">Short</label><input class="inp" id="t-abbr" maxlength="5" value="${esc(t.abbr || '')}"></div>
       <div class="fld"><label class="eyebrow" for="t-color">Color</label><input type="color" id="t-color" value="${esc(t.color || '#1F4E9C')}"></div></div>
     ${sexSeg(t.sex === 'g' ? 'g' : 'b', 't-sex')}
     <div class="fld"><label class="eyebrow" for="t-roster">Roster · one player per line, number then name</label>
       <textarea class="inp" id="t-roster" rows="10" placeholder="3 Cole Brandt&#10;12 Mason Ortiz">${esc(rosterToText(t.roster))}</textarea></div></div></div>
-    <div class="dlg-ft"><button type="button" class="btn" data-open="games">Back</button><button type="button" class="btn primary" data-team-save="${esc(key || '')}">Save team</button></div>`;
+    <div class="dlg-ft"><button type="button" class="btn" data-open="teams">Back</button><button type="button" class="btn primary" data-team-save="${esc(key || '')}">Save team</button></div>`;
 }
 function saveTeamDialog(oldKey){
   const name = $('#t-name').value.trim();
@@ -3798,18 +3845,20 @@ function saveTeamDialog(oldKey){
   if (oldKey && oldKey !== libKey(name, t.sex)) forgetTeam(oldKey);
   teamLib()[libKey(name, t.sex)] = {...t, updated:Date.now()};
   const fixed = rosterFix(name, t.sex, t.roster);
-  persist(); syncTeams(); openDialog('games');
+  ui.teamSex = t.sex; persist(); syncTeams(); openDialog('teams'); filterTeams();
   if (g && fixed.some(x => x.id === g.id)){ g = db.games[g.id]; refresh(); }
   toast(fixed.length ? `Team saved · names updated in ${plural2(fixed.length, 'game')}` : 'Team saved');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b || ui.viewer) return;
   const d = b.dataset;
-  if ('teamEdit' in d){ ui.teamKey = d.teamEdit; return openDialog('team'); }
+  if ('teamEdit' in d){ ui.teamKey = d.teamEdit; ui.teamNew = null; return openDialog('team'); }
+  if (d.teamNew){ ui.teamKey = ''; ui.teamNew = {name:d.teamNew, sex:teamSex()}; return openDialog('team'); }
+  if (d.tmsex){ ui.teamSex = d.tmsex; ui.confirm = null; return redrawTeams(); }
   if (d.teamDel){
     const k = d.teamDel;
-    if (ui.confirm !== 't:' + k){ ui.confirm = 't:' + k; dlg().innerHTML = dlgGames(); return; }
-    forgetTeam(k); ui.confirm = null; persist(); syncTeams(); dlg().innerHTML = dlgGames(); return toast('Team removed');
+    if (ui.confirm !== 't:' + k){ ui.confirm = 't:' + k; return redrawTeams(); }
+    forgetTeam(k); ui.confirm = null; persist(); syncTeams(); redrawTeams(); return toast('Roster removed');
   }
   if ('teamSave' in d) return saveTeamDialog(d.teamSave);
   if (d.useroster){
@@ -4564,7 +4613,7 @@ async function scorerTools(appM, app){
   if (!scorerDevice() || EMBEDDED) return;
   document.body.classList.add('scorer');
   const box = document.querySelector('.navtools .abtns'), syncEl = $('#sync');
-  const links = admin => [['share', 'Share'], ['games', 'Games'], ...(admin ? [['others', 'All Games']] : []), ['setup', 'Setup'], ['export', 'Export']]
+  const links = admin => [['share', 'Share'], ['games', 'Games'], ['teams', 'Teams'], ...(admin ? [['others', 'All Games']] : []), ['setup', 'Setup'], ['export', 'Export']]
     .map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
   if (box) box.innerHTML = links(false);
   try {
@@ -4997,7 +5046,7 @@ else {
   if (EDIT_ID){ history.replaceState(null, '', location.pathname); if (db.games[EDIT_ID]) ui.pinned = 'edit'; }
   // ?open=games (from another page's bar): that window, once the page is up (All Games waits for the sign-in)
   const OPEN = new URLSearchParams(location.search).get('open');
-  if (['games', 'setup', 'share', 'export', 'others'].includes(OPEN)){
+  if (['games', 'teams', 'setup', 'share', 'export', 'others'].includes(OPEN)){
     history.replaceState(null, '', location.pathname);
     let tries = 0;
     const go = () => { if (OPEN === 'others' && !sync.user && tries++ < 30) return setTimeout(go, 500); openDialog(OPEN); };
