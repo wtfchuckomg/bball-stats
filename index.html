@@ -927,6 +927,9 @@ const FORMATS = {
   // and two full timeouts in a game without TV timeouts, and one more 30 in each overtime.
   wc: {n:4, per:10, ot:5, bonus:5, bonus2:null, tos:{f:2, s:3}, otTo:'s', carry:true, college:true}
 };
+// Shots only (admin setting, Chuck 2026-12-08): a game kept with just its shots and free throws. Its box score and
+// team stats show only those, and season rebounds, assists and the rest leave it out.
+const shotsOnly = x => !!(x && x.set && x.set.track === 'shots');
 function rulesOf(game){
   const s = (game && game.set) || {}, fmt = ['h', 'wc'].includes(s.fmt) ? s.fmt : 'q', f = FORMATS[fmt];
   const num = (v, d) => +v > 0 ? +v : d;
@@ -1795,7 +1798,7 @@ function renderBoard(){
       <div class="st-logo">${teamMark(s, 64)}</div>
       <div class="st-id"><div class="st-name">${esc(fullName(T[s]))}</div><div class="st-rec">${esc(T[s].rec ? T[s].rec : s === 'A' ? 'Away' : 'Home')}</div></div>
       <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${has ? '<span class="st-poss" title="Has the ball"></span>' : ''}${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
-        ${st.final ? '' : `<div class="st-fouls ${b ? 'bonus' : ''}" title="Team fouls this ${ru.n === 2 ? 'half' : 'quarter'}">${st.fouls[s]} ${st.fouls[s] === 1 ? 'foul' : 'fouls'}${b ? `<span class="bn-dot"> · </span><span class="bn">${b}</span>` : ''}</div>
+        ${st.final || shotsOnly(g) ? '' : `<div class="st-fouls ${b ? 'bonus' : ''}" title="Team fouls this ${ru.n === 2 ? 'half' : 'quarter'}">${st.fouls[s]} ${st.fouls[s] === 1 ? 'foul' : 'fouls'}${b ? `<span class="bn-dot"> · </span><span class="bn">${b}</span>` : ''}</div>
         <div class="st-tos" title="${st.tos[s].f} full and ${st.tos[s].s} thirty-second timeouts left">${dots(s)}</div>`}</div></div>`;
   };
   const per = st.final ? `Final${st.per > ru.n ? '/OT' : ''}` : perShort(st.per, ru);
@@ -1853,7 +1856,7 @@ function padHtml(){
       ${list.map(n => `<button type="button" class="qkey" data-qkey="${esc(key[s])}${n}" title="${esc(rosterName(s, n) || '#' + n)}">${n}</button>`).join('')}</div>`;
   };
   const acts = [['2', 'made', '2'], ['miss2', 'miss', 'miss2'], ['3', 'made', '3'], ['miss3', 'miss', 'miss3'], ['ft', 'made', 'ft'], ['ftm', 'miss', 'ftm'],
-    ['r', 'act', 'r'], ['a', 'act', 'a'], ['s', 'act', 's'], ['b', 'act', 'b'], ['to', 'act', 'to'], ['f', 'act', 'f'], ['tf', 'act', 'tf']];
+    ...(shotsOnly(g) ? [] : [['r', 'act', 'r'], ['a', 'act', 'a'], ['s', 'act', 's'], ['b', 'act', 'b'], ['to', 'act', 'to'], ['f', 'act', 'f'], ['tf', 'act', 'tf']])];
   const nextPer = st.per >= ru.n ? (st.score.A === st.score.H ? 'Tied: go to overtime' : `End of ${st.per > ru.n ? 'overtime' : 'regulation'}, final`) : `End of the ${perLong(st.per, ru)}`;
   return `<div class="pad-hd"><span class="sit">${esc(ui.ctx.sit)}</span></div>
     ${editing ? `<div class="editing-bar"><span>${ui.ins ? `Adding a play before play ${ui.editing + 1}. Type it, then save.` : `Editing play ${ui.editing + 1}. Retype the line, then save.`}</span><button class="linkbtn" data-cancel-edit>Cancel</button></div>` : ''}${arrowBox}
@@ -1867,7 +1870,7 @@ function padHtml(){
         ${editing ? '<button class="btn" data-cancel-edit>Cancel</button>' : `<button class="btn" data-undo ${g.plays.length ? '' : 'disabled'}>Undo last</button>`}</div>
       <div class="keys">${chips('A')}${chips('H')}
         <div class="krow">${acts.map(([k, c, v]) => `<button type="button" class="qkey ${c}" data-qkey="${v}">${k}</button>`).join('')}<button type="button" class="qkey act wide" data-qkey="tmo">tmo</button><button type="button" class="qkey act" data-qkey="bksp" aria-label="Delete">⌫</button></div></div>
-      <p class="hint"><b>${esc(a)}</b> = ${esc(g.teams.A.name)} · <b>${esc(h)}</b> = ${esc(g.teams.H.name)} · Enter records the play. You can also write it out: <i>${esc(a)} 3 blocked by ${esc(h)} 10 reb by ${esc(h)} 13</i></p>
+      <p class="hint"><b>${esc(a)}</b> = ${esc(g.teams.A.name)} · <b>${esc(h)}</b> = ${esc(g.teams.H.name)} · Enter records the play. You can also write it out: <i>${shotsOnly(g) ? `${esc(a)} 3 makes a 3` : `${esc(a)} 3 blocked by ${esc(h)} 10 reb by ${esc(h)} 13`}</i></p>
       <details class="cheat" ${ui.cheat ? 'open' : ''}><summary>Shorthand</summary>${cheatHtml(a, h)}</details>
     </div>
     ${editing ? '' : `<div class="period"><span class="eyebrow">Timeouts</span>
@@ -2066,6 +2069,7 @@ function dlgSetup(isNew){
       <div class="fld"><label class="eyebrow" for="s-${s}-starters">Starters, optional · numbers</label><input class="inp" id="s-${s}-starters" inputmode="numeric" autocomplete="off" value="${esc((src.teams[s].starters || []).join(' '))}" placeholder="3 11 12 15 23"></div></div>`;
   return `${dlgHead(isNew ? 'New game' : 'Game setup')}<div class="dlg-bd"><div class="grp">${sexSeg(ru.sex)}</div>${teamRow('A', 'Visitors')}${teamRow('H', 'Home')}
     <div class="grp"><h3>Game</h3>
+      ${isAdmin() ? `<div class="fld"><span class="eyebrow">Stats kept</span><div class="seg" id="s-track">${[['full', 'Full stats'], ['shots', 'Shots only']].map(([k, l]) => `<button type="button" data-track="${k}" aria-pressed="${(shotsOnly(isNew ? null : g) ? 'shots' : 'full') === k}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="fld"><span class="eyebrow">Periods</span><div class="seg" id="s-fmt">${[['q', 'Four quarters'], ['h', 'Two halves'], ['wc', 'Women’s college']].map(([m, l]) => `<button type="button" data-fmt="${m}" aria-pressed="${ru.fmt === m}">${l}</button>`).join('')}</div></div>
       <div class="row">
       <div class="fld"><label class="eyebrow" for="s-per">Minutes per period</label><input class="inp" id="s-per" inputmode="numeric" value="${ru.per}"></div>
@@ -2090,6 +2094,9 @@ function saveSetup(isNew){
   };
   const fmtBtn = $('#s-fmt [aria-pressed="true"]'), fmt = fmtBtn ? fmtBtn.dataset.fmt : 'q';
   const set = {sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:clamp(parseInt(v('s-per')) || FORMATS[fmt].per, 1, 30), ot:clamp(parseInt(v('s-ot')) || 4, 1, 15)};
+  // only the admin sees the switch; anyone else's save keeps what the game had
+  const trk = $('#s-track [aria-pressed="true"]'), shots = trk ? trk.dataset.track === 'shots' : !isNew && shotsOnly(g);
+  if (shots) set.track = 'shots';
   const teams = {A:team('A', 'Visitors'), H:team('H', 'Home')};
   const keptA = rememberTeam(teams.A, Date.now(), set.sex), keptH = rememberTeam(teams.H, Date.now(), set.sex);
   if (keptA || keptH) syncTeams();
@@ -2263,7 +2270,7 @@ function psLines(){
     <tbody>${['A', 'H'].map(s => `<tr><td class="l">${esc(psName(T[s]))}</td>${cols.map(i => `<td>${val(s, i)}</td>`).join('')}<td>${st.score[s]}</td></tr>`).join('')}</tbody></table>`;
 }
 // every roster player plus anyone with a stat; starters (from Setup) first, the rest by number
-const played = (p, five) => (five || []).includes(p.n) || !!p.dq || PL_KEYS.some(k => p[k]);
+const played = (p, five) => (five || []).includes(p.n) || !!p.dq || (shotsOnly(g) ? ['pts', 'fga', 'fta'] : PL_KEYS).some(k => p[k]);
 function psPlayers(s){
   const T = g.teams[s], five = T.starters || [];
   const all = {...Object.fromEntries(five.map(n => [n, Object.assign(zeros(PL_KEYS), {n})])), ...R.S.pl[s]};
@@ -2275,8 +2282,8 @@ function psTeam(){
   const bench = s => { const five = T[s].starters || []; return five.length ? psPlayers(s).filter(p => !five.includes(p.n)).reduce((n, p) => n + p.pts, 0) : '-'; };
   const rows = [
     ['Total FG%', s => psPct(S[s].fgm, S[s].fga)], ['3-Pt. FG%', s => psPct(S[s].tpm, S[s].tpa)], ['Free Throw%', s => psPct(S[s].ftm, S[s].fta)],
-    ['Technical Fouls', s => S[s].tf || 'None']];
-  if (!R.box) rows.push(['Points in the Paint', s => S[s].pip], ['Points off Turnovers', s => S[s].pot], ['2nd Chance Points', s => S[s].scp]);
+    ['Technical Fouls', s => S[s].tf || 'None']].slice(0, shotsOnly(g) ? 3 : 4);
+  if (!R.box && !shotsOnly(g)) rows.push(['Points in the Paint', s => S[s].pip], ['Points off Turnovers', s => S[s].pot], ['2nd Chance Points', s => S[s].scp]);
   if ((T.A.starters || []).length || (T.H.starters || []).length) rows.push(['Bench Points', bench]);
   return `<h2 class="ps-h">Team Statistics</h2><table class="ps-t ps-ts">
     <thead><tr><th>${esc(psName(T.A))}</th><th></th><th>${esc(psName(T.H))}</th></tr></thead>
@@ -2297,11 +2304,12 @@ function psHalves(){
 function psBox(s){
   const T = g.teams[s], t = R.S.team[s], five = T.starters || [], list = psPlayers(s);
   const sum = k => list.reduce((n, p) => n + p[k], 0);
-  const row = p => [`${p.fgm}-${p.fga}`, `${p.tpm}-${p.tpa}`, `${p.ftm}-${p.fta}`, p.oreb, p.dreb, p.reb, p.pf, p.pts, p.ast, p.to, p.blk, p.stl];
+  const so = shotsOnly(g);
+  const row = p => so ? [`${p.fgm}-${p.fga}`, `${p.tpm}-${p.tpa}`, `${p.ftm}-${p.fta}`, p.pts] : [`${p.fgm}-${p.fga}`, `${p.tpm}-${p.tpa}`, `${p.ftm}-${p.fta}`, p.oreb, p.dreb, p.reb, p.pf, p.pts, p.ast, p.to, p.blk, p.stl];
   const tm = row(Object.fromEntries(PL_KEYS.map(k => [k, t[k] - sum(k)])));   // team rebounds, turnovers, fouls and any points with no player
   const no = p => /^\d+$/.test(p.n) ? `#${p.n}` : '';
   return `<section class="ps-page"><h2 class="ps-h">${esc(psName(T))}</h2><table class="ps-t ps-bx">
-    <thead><tr><th class="l">#</th><th class="l">Player Name</th>${['FGM-A', '3PM-A', 'FTM-A', 'OREB', 'DREB', 'REB', 'PF', 'TP', 'AST', 'TO', 'BLK', 'STL'].map(h => `<th>${h}</th>`).join('')}</tr></thead>
+    <thead><tr><th class="l">#</th><th class="l">Player Name</th>${(so ? ['FGM-A', '3PM-A', 'FTM-A', 'TP'] : ['FGM-A', '3PM-A', 'FTM-A', 'OREB', 'DREB', 'REB', 'PF', 'TP', 'AST', 'TO', 'BLK', 'STL']).map(h => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${list.map(p => `<tr><td class="l">${no(p)}</td><td class="l">${esc(PT(s, p.n))}${five.includes(p.n) ? '*' : ''}</td>${row(p).map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}
       <tr><td class="l">#TM</td><td class="l">TEAM</td>${tm.map(v => `<td>${v}</td>`).join('')}</tr></tbody>
     <tfoot><tr><td></td><td class="l">Totals</td>${row(t).map(v => `<td>${v}</td>`).join('')}</tr></tfoot></table>
@@ -2527,6 +2535,7 @@ document.addEventListener('click', e => {
     ['A', 'H'].forEach(k => { const n = $(`#s-${k}-name`); if (n && n.value.trim()) n.dispatchEvent(new Event('input', {bubbles:true})); });
     return;
   }
+  if (d.track){ $('#s-track').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); return; }
   if (d.fmt){ $('#s-fmt').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (!d.nohint){ $('#s-per').value = FORMATS[d.fmt].per; $('#s-ot').value = FORMATS[d.fmt].ot; $('#s-rulehint').textContent = ruleHint(d.fmt); } return; }
   if (d.openGame){ g = db.games[d.openGame]; resetUi(); setCurrent(); closeDialog(); refresh(); return toast('Game opened'); }
   if (d.delGame){
@@ -2590,7 +2599,7 @@ function cardSituation(){
   const bon = s => { const b = R.bonusOf(s); return `${st.fouls[s]} team ${st.fouls[s] === 1 ? 'foul' : 'fouls'}${b ? `, ${b}` : ''}`; };
   return `<section class="card">
     <div class="card-hd">${st.poss && !st.final ? teamMark(st.poss, 34) : ''}<div><h2 class="card-title">${title}</h2>${st.final ? '' : `<div class="card-sub">${st.poss ? `${esc(T[st.poss].name)} ball` : 'Ball in play'} · ${mmss(clockNow())} left</div>`}</div></div>
-    ${st.final ? `<div class="cd-split"><div><div class="cd-lbl">${esc(T.A.name)}</div><div class="cd-val">${st.score.A}</div></div><i></i><div><div class="cd-lbl">${esc(T.H.name)}</div><div class="cd-val">${st.score.H}</div></div></div>`
+    ${st.final || shotsOnly(g) ? `<div class="cd-split"><div><div class="cd-lbl">${esc(T.A.name)}</div><div class="cd-val">${st.score.A}</div></div><i></i><div><div class="cd-lbl">${esc(T.H.name)}</div><div class="cd-val">${st.score.H}</div></div></div>`
       : `<div class="cd-split"><div><div class="cd-lbl">${esc(ab('A'))}</div><div class="cd-val">${esc(bon('A'))}</div></div><i></i><div><div class="cd-lbl">${esc(ab('H'))}</div><div class="cd-val">${esc(bon('H'))}</div></div></div>`}
     ${lp ? `<div class="inner lp"><div class="lp-hd"><div class="lp-title">${esc(playTitle(lp))}</div><span class="pill">Last Play</span></div>
       <div class="lp-txt">${esc(lp.text)}</div>
@@ -2874,20 +2883,21 @@ function boxTable(s, S = R.S){
   const five = T[s].starters || [];
   const starters = five.map(n => all[n] || Object.assign(zeros(PL_KEYS), {n})).sort((a, b) => a.n - b.n);
   const reserves = rows.filter(p => !five.includes(p.n)).sort((a, b) => (+a.n) - (+b.n));
-  const sec = l => `<tr class="bx-sec"><td>${l}</td><td colspan="${BOX_COLS.length}"></td></tr>`;
+  const sec = l => `<tr class="bx-sec"><td>${l}</td><td colspan="${shotsOnly(g) ? 4 : BOX_COLS.length}"></td></tr>`;
   const sch = ui.viewer && schoolOf(T[s].name), who = n => { const nm = rosterName(s, n); return nm && sch ? `<a class="pname" href="?player=${encodeURIComponent(nm)}&team=${encodeURIComponent(sch)}&in=state&g=${sexOf(g) === 'g' ? 'girls' : 'boys'}">${esc(nm)}</a>` : esc(nm || ''); };
-  const prow = p => `<tr class="${p.dq ? 'dq' : ''}"><td>${/^\d+$/.test(p.n) ? `<span class="pn">${esc(p.n)}</span>${who(p.n)}` : esc(p.n)}${p.dq ? `<span class="dqtag" title="${esc(p.dq)}">${p.dq === 'ejected' ? 'EJ' : 'FO'}</span>` : ''}</td>${boxRow(p).map((v, i) => `<td${i === 11 && p.pf >= 5 ? ' class="pf5"' : ''}>${v}</td>`).join('')}</tr>`;
+  const so = shotsOnly(g), cols = so ? BOX_COLS.slice(0, 4) : BOX_COLS, cells = p => so ? boxRow(p).slice(0, 4) : boxRow(p);
+  const prow = p => `<tr class="${p.dq ? 'dq' : ''}"><td>${/^\d+$/.test(p.n) ? `<span class="pn">${esc(p.n)}</span>${who(p.n)}` : esc(p.n)}${p.dq ? `<span class="dqtag" title="${esc(p.dq)}">${p.dq === 'ejected' ? 'EJ' : 'FO'}</span>` : ''}</td>${cells(p).map((v, i) => `<td${i === 11 && p.pf >= 5 ? ' class="pf5"' : ''}>${v}</td>`).join('')}</tr>`;
   const body = five.length ? sec('Starters') + starters.map(prow).join('') + (reserves.length ? sec('Reserves') + reserves.map(prow).join('') : '') : rows.map(prow).join('');
   // team-only rebounds, turnovers and fouls (no player) show as a TEAM line
   const sum = k => rows.reduce((n, p) => n + p[k], 0);
   // (and points, when a basket or free throw went down with nobody seeing who)
   const tm = Object.fromEntries(PL_KEYS.map(k => [k, t[k] - sum(k)]));
-  const teamLine = PL_KEYS.some(k => tm[k]) ? `<tr><td>TEAM</td>${boxRow(tm).map(v => `<td>${v}</td>`).join('')}</tr>` : '';
+  const teamLine = (so ? ['pts', 'fga', 'tpa', 'fta'] : PL_KEYS).some(k => tm[k]) ? `<tr><td>TEAM</td>${cells(tm).map(v => `<td>${v}</td>`).join('')}</tr>` : '';
   return `<section class="card"><div class="bx-team">${teamMark(s, 26)}${esc(T[s].name)}</div>
-    ${rows.length || five.length || teamLine ? `<div class="tbl-wrap"><table class="st box"><thead><tr><th>Player</th>${BOX_COLS.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    ${rows.length || five.length || teamLine ? `<div class="tbl-wrap"><table class="st box"><thead><tr><th>Player</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
       <tbody>${body}${teamLine}
-      <tr class="tot"><td>Totals</td>${boxRow(t).map(v => `<td>${v}</td>`).join('')}</tr>
-      <tr class="pct"><td></td><td></td><td>${pct(t.fgm, t.fga)}%</td><td>${pct(t.tpm, t.tpa)}%</td><td>${pct(t.ftm, t.fta)}%</td><td colspan="8"></td></tr></tbody></table></div>`
+      <tr class="tot"><td>Totals</td>${cells(t).map(v => `<td>${v}</td>`).join('')}</tr>
+      <tr class="pct"><td></td><td></td><td>${pct(t.fgm, t.fga)}%</td><td>${pct(t.tpm, t.tpa)}%</td><td>${pct(t.ftm, t.fta)}%</td>${so ? '' : '<td colspan="8"></td>'}</tr></tbody></table></div>`
       : '<div class="empty">No stats yet.</div>'}</section>`;
 }
 function viewBoxTab(){ return boxTable('A') + boxTable('H'); }
@@ -2944,7 +2954,8 @@ function cmpRows(full){
     ['Fouls', s => S[s].pf],
     ['Largest Lead', s => X.lead[s]],
     ['Biggest Run', s => X.bigRun[s]]];
-  const box = R.box ? rows.filter(r => !['Points off Turnovers', 'Second-Chance Points', 'Points in the Paint', 'Fast-Break Points', 'Biggest Run'].includes(r[0])) : rows;
+  const box = shotsOnly(g) ? rows.filter(r => ['Field Goals', '3-Pointers', 'Free Throws'].includes(r[0]))
+    : R.box ? rows.filter(r => !['Points off Turnovers', 'Second-Chance Points', 'Points in the Paint', 'Fast-Break Points', 'Biggest Run'].includes(r[0])) : rows;
   const keep = full ? box : box.filter(r => ['Field Goals', '3-Pointers', 'Free Throws', 'Rebounds', 'Assists', 'Turnovers'].includes(r[0]));
   return keep.map(([label, v, show]) => {
     const a = Math.max(0, v('A')), h = Math.max(0, v('H')), tot = a + h, wa = tot ? a / tot * 100 : 50;
@@ -3091,7 +3102,7 @@ function rpCtl(){
 
 /* ---------- side rail ---------- */
 function cardLeaders(){
-  const cats = [['Points', p => p.pts, p => `${p.fgm}-${p.fga} FG, ${p.ftm}-${p.fta} FT`], ['Rebounds', p => p.reb, p => `${p.oreb} OFF, ${p.dreb} DEF`], ['Assists', p => p.ast, p => `${p.ast} AST, ${p.to} TO`]];
+  const cats = [['Points', p => p.pts, p => `${p.fgm}-${p.fga} FG, ${p.ftm}-${p.fta} FT`], ['Rebounds', p => p.reb, p => `${p.oreb} OFF, ${p.dreb} DEF`], ['Assists', p => p.ast, p => `${p.ast} AST, ${p.to} TO`]].slice(0, shotsOnly(g) ? 1 : 3);
   const cell = (s, val, line) => {
     const best = Object.values(R.S.pl[s]).filter(p => val(p) > 0).sort((a, b) => val(b) - val(a))[0];
     if (!best) return `<div class="ldr ldr-empty"><div class="ldr-mark">${teamMark(s, 28)}</div><div class="ldr-name muted">—</div></div>`;
@@ -4907,14 +4918,14 @@ function seasonLines(G){
   G.filter(g0 => g0.final || g0.live).forEach(g0 => {
     ['A', 'H'].forEach(s => {
       const o = s === 'A' ? 'H' : 'A', T = g0.x.teams[s], school = g0.sch[s] || T.name, S = g0.r.S;
-      const tl = Tm[school] || (Tm[school] = Object.assign({school, known:!!g0.sch[s], gp:0, w:0, l:0, opp:0}, zeros(PL_KEYS)));
-      tl.gp++; PL_KEYS.forEach(k => { tl[k] += S.team[s][k] || 0; }); tl.pts += g0.st.score[s] - (S.team[s].pts || 0); tl.opp += g0.st.score[o];
+      const tl = Tm[school] || (Tm[school] = Object.assign({school, known:!!g0.sch[s], gp:0, gpf:0, w:0, l:0, opp:0}, zeros(PL_KEYS)));
+      const full = !shotsOnly(g0.x); tl.gp++; if (full) tl.gpf++; PL_KEYS.forEach(k => { tl[k] += S.team[s][k] || 0; }); tl.pts += g0.st.score[s] - (S.team[s].pts || 0); tl.opp += g0.st.score[o];
       if (g0.final && g0.st.score[s] !== g0.st.score[o]) tl[g0.st.score[s] > g0.st.score[o] ? 'w' : 'l']++;
       Object.values(S.pl[s]).forEach(p => {
         if (!PL_KEYS.some(k => p[k])) return;
         const name = (T.roster || {})[String(p.n)] || `#${p.n}`, key = `${school}|${name}`;
-        const pl = P[key] || (P[key] = Object.assign({name, n:p.n, school, known:!!g0.sch[s], gp:0, games:[]}, zeros(PL_KEYS)));
-        pl.gp++; PL_KEYS.forEach(k => { pl[k] += p[k] || 0; });
+        const pl = P[key] || (P[key] = Object.assign({name, n:p.n, school, known:!!g0.sch[s], gp:0, gpf:0, games:[]}, zeros(PL_KEYS)));
+        pl.gp++; if (full) pl.gpf++; PL_KEYS.forEach(k => { pl[k] += p[k] || 0; });
         pl.games.push({g0, s, p});
       });
     });
@@ -4927,7 +4938,7 @@ const avgTxt = v => v.toFixed(1);
 // The columns. A rate column ranks only players with enough attempts; the rest go under a line, unranked.
 const P_COLS = [
   ['gp', 'GP', p => p.gp, String], ['pts', 'PTS', p => p.pts, String], ['ppg', 'PPG', p => per(p.pts, p.gp), avgTxt],
-  ['reb', 'REB', p => p.reb, String], ['rpg', 'RPG', p => per(p.reb, p.gp), avgTxt], ['ast', 'AST', p => p.ast, String], ['apg', 'APG', p => per(p.ast, p.gp), avgTxt],
+  ['reb', 'REB', p => p.reb, String], ['rpg', 'RPG', p => per(p.reb, p.gpf), avgTxt], ['ast', 'AST', p => p.ast, String], ['apg', 'APG', p => per(p.ast, p.gpf), avgTxt],
   ['stl', 'STL', p => p.stl, String], ['blk', 'BLK', p => p.blk, String],
   ['fgp', 'FG%', p => per(p.fgm, p.fga), (v, p) => pctTxt(p.fgm, p.fga), p => p.fga >= 20, 'field goal tries'],
   ['tpm', '3PM', p => p.tpm, String], ['tpp', '3P%', p => per(p.tpm, p.tpa), (v, p) => pctTxt(p.tpm, p.tpa), p => p.tpa >= 10, '3-point tries'],
@@ -4935,8 +4946,8 @@ const P_COLS = [
 const T_COLS = [
   ['gp', 'GP', t => t.gp, String], ['wl', 'W-L', t => per(t.w, t.w + t.l), (v, t) => `${t.w}-${t.l}`], ['ppg', 'PPG', t => per(t.pts, t.gp), avgTxt],
   ['opp', 'OPP', t => -per(t.opp, t.gp), (v, t) => avgTxt(per(t.opp, t.gp))], ['mar', 'MARGIN', t => per(t.pts - t.opp, t.gp), v => (v > 0 ? '+' : '') + avgTxt(v)],
-  ['rpg', 'RPG', t => per(t.reb, t.gp), avgTxt], ['apg', 'APG', t => per(t.ast, t.gp), avgTxt], ['spg', 'SPG', t => per(t.stl, t.gp), avgTxt],
-  ['topg', 'TO', t => -per(t.to, t.gp), (v, t) => avgTxt(per(t.to, t.gp))],
+  ['rpg', 'RPG', t => per(t.reb, t.gpf), avgTxt], ['apg', 'APG', t => per(t.ast, t.gpf), avgTxt], ['spg', 'SPG', t => per(t.stl, t.gpf), avgTxt],
+  ['topg', 'TO', t => -per(t.to, t.gpf), (v, t) => avgTxt(per(t.to, t.gpf))],
   ['fgp', 'FG%', t => per(t.fgm, t.fga), (v, t) => pctTxt(t.fgm, t.fga)], ['tpp', '3P%', t => per(t.tpm, t.tpa), (v, t) => pctTxt(t.tpm, t.tpa)], ['ftp', 'FT%', t => per(t.ftm, t.fta), (v, t) => pctTxt(t.ftm, t.fta)]];
 const playerHref = (name, school, sc = fan.scope) => `?player=${encodeURIComponent(name)}&team=${encodeURIComponent(school)}&in=${sc}&g=${fan.sex === 'g' ? 'girls' : 'boys'}`;
 function statsTable(rows, cols, sortKey, first){
@@ -4973,7 +4984,7 @@ function pagePlayer(){
   const pl = P.find(p => p.school === school && p.name === fan.player);
   const head = `<section class="hcard tp-head"><div class="tp-id">${markFor(schoolTeam(school), 64)}<div><h1>${esc(fan.player)}</h1>
     <p>${pl && /^\d+$/.test(pl.n) && !/^#/.test(pl.name) ? `#${esc(pl.n)} · ` : ''}<a href="?team=${encodeURIComponent(school)}&in=${fan.scope}">${esc(school)}</a> · ${SEX_NAME[fan.sex]}</p></div></div>
-    ${pl ? `<div class="tp-recs">${[['PPG', per(pl.pts, pl.gp)], ['RPG', per(pl.reb, pl.gp)], ['APG', per(pl.ast, pl.gp)]].map(([l, v]) => `<div class="tp-rec"><b>${avgTxt(v)}</b><span>${l}</span></div>`).join('')}</div>` : ''}
+    ${pl ? `<div class="tp-recs">${[['PPG', per(pl.pts, pl.gp)], ['RPG', per(pl.reb, pl.gpf)], ['APG', per(pl.ast, pl.gpf)]].map(([l, v]) => `<div class="tp-rec"><b>${avgTxt(v)}</b><span>${l}</span></div>`).join('')}</div>` : ''}
     <div class="tp-sex">${sexSwitch()}</div></section>`;
   if (!pl) return head + `<section class="hcard fan-sec"><p class="fan-note">${fan.ready ? `No games for ${esc(fan.player)} yet in ${seasonLabel(SEASON)}.` : 'Loading…'}</p></section>`;
   const tot = `<tr class="tot"><td>Season</td><td>${pl.gp} GP</td><td></td><td>${pl.pts}</td><td>${pl.reb}</td><td>${pl.ast}</td><td>${pl.stl}</td><td>${pl.blk}</td><td>${pl.fgm}-${pl.fga}</td><td>${pl.tpm}-${pl.tpa}</td><td>${pl.ftm}-${pl.fta}</td><td>${pl.to}</td><td>${pl.pf}</td></tr>`;
@@ -4981,7 +4992,7 @@ function pagePlayer(){
     const o = s === 'A' ? 'H' : 'A', opp = g0.sch[o] || g0.x.teams[o].name, us = g0.st.score[s], them = g0.st.score[o];
     const res = g0.final ? `<a class="fan-go" href="${gameHref(g0.x)}&tab=box"><span class="${us > them ? 'res-w' : 'res-l'}">${us > them ? 'W' : 'L'}</span> ${us}-${them}</a>` : `<a class="fan-go" href="${gameHref(g0.x)}">${esc(g0.status)}</a>`;
     return `<tr><td>${new Date(g0.day + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'})}</td><td>${s === 'A' ? '@ ' : 'vs '}${g0.sch[o] ? teamLink(opp, 20) : esc(opp)}</td><td>${res}</td>
-      <td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.stl}</td><td>${p.blk}</td><td>${p.fgm}-${p.fga}</td><td>${p.tpm}-${p.tpa}</td><td>${p.ftm}-${p.fta}</td><td>${p.to}</td><td>${p.pf}</td></tr>`;
+      ${(so => `<td>${p.pts}</td><td>${so ? '-' : p.reb}</td><td>${so ? '-' : p.ast}</td><td>${so ? '-' : p.stl}</td><td>${so ? '-' : p.blk}</td><td>${p.fgm}-${p.fga}</td><td>${p.tpm}-${p.tpa}</td><td>${p.ftm}-${p.fta}</td><td>${so ? '-' : p.to}</td><td>${so ? '-' : p.pf}</td>`)(shotsOnly(g0.x))}</tr>`;
   }).join('');
   return head + `<section class="hcard fan-sec"><h2>${seasonLabel(SEASON)} Game Log</h2><div class="tbl-wrap"><table class="st">
     <thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG</th><th>3PT</th><th>FT</th><th>TO</th><th>PF</th></tr></thead>
