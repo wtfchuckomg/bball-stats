@@ -1977,7 +1977,8 @@ function recordQuick(){
     ui.editing = null; ui.open = null;
     save(); refresh(); return toast('Play updated');
   }
-  if (r.clk != null){ g.clk = {s:r.clk, run:g.clk.run, at:Date.now()}; g.clkUsed = true; }
+  // a time typed on a play is the moment play stopped for it: the clock stops there (Chuck, 2026-12-07)
+  if (r.clk != null){ g.clk = {s:r.clk, run:false, at:Date.now()}; g.clkUsed = true; }
   const clk = clockUsed(g) ? clkRound(clockNow()) : null;
   plays.forEach(p => { if (!r.timed || p.clk == null) p.clk = clk; });
   if (plays.some(p => p.t === 'tmo' || p.t === 'endq' || p.t === 'final')) g.clk = {s:clockNow(), run:false, at:Date.now()};
