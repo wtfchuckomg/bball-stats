@@ -411,6 +411,13 @@ body:not(.viewer) button.st-clock{border-bottom:1px dashed var(--line)}
 input.st-clock{width:72px;text-align:center;border:1px solid var(--line);border-radius:4px;background:var(--card)}
 .clk-go{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0;color:var(--ink)}
 .clk-go svg{width:10px;height:10px;fill:currentColor}
+.actions.with-clk{grid-template-columns:minmax(0,1fr) auto auto}
+.padclk{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);padding:6px 14px 6px 12px;font:700 15px/1 var(--cond);cursor:pointer}
+.padclk svg{width:11px;height:11px;fill:currentColor}
+.padclk .num{font-variant-numeric:tabular-nums;font-size:17px}
+.padclk b{font-weight:700;text-transform:uppercase;letter-spacing:.03em;font-size:12.5px;color:var(--muted)}
+.padclk.run{border-color:var(--good);color:var(--good)}
+.padclk.run b{color:var(--good)}
 .st-sit{font-size:14px;line-height:1.3;color:var(--muted)}
 @media (max-width:700px){
   .strip-in{padding:10px 10px;gap:6px}
@@ -601,7 +608,7 @@ table.st.box th:first-child,table.st.box td:first-child{position:sticky;left:0;b
 
 /* ---------- entry pad ---------- */
 .pad{display:flex;flex-direction:column;gap:14px}
-.pad-hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.pad-hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .pad-hd .sit{font:700 17px/1.1 var(--cond);text-transform:uppercase;color:var(--ink-2)}
 .pl-slot{padding:8px 0 12px}
 .pl-slot #pad{box-shadow:0 0 0 2px var(--flag) inset}
@@ -1764,9 +1771,15 @@ function perSeconds(per){ const ru = rulesOf(g); return (per > ru.n ? ru.ot : ru
 setInterval(() => {
   if (!g || !g.clk || !g.clk.run) return;
   const el = $('#clk'); if (el && el.tagName === 'BUTTON') el.textContent = mmss(clockNow(), true);
-  if (clockNow() <= 0){ g.clk.run = false; g.clk.s = 0; save(); renderBoard(); }
+  const pc = $('#padclk .num'); if (pc) pc.textContent = mmss(clockNow(), true);
+  if (clockNow() <= 0){ g.clk.run = false; g.clk.s = 0; save(); renderBoard(); paintPadClock(); }
 }, 100);
 
+// Start/stop right above the entry box (Chuck, 2026-12-07), the same clock as the strip's: tap to run or stop it.
+const CLK_ICON = run => run ? '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="3.6" height="10"/><rect x="7.4" y="1" width="3.6" height="10"/></svg>'
+  : '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z"/></svg>';
+const padClock = () => `<button type="button" class="padclk${g.clk.run ? ' run' : ''}" id="padclk" aria-label="${g.clk.run ? 'Stop' : 'Start'} the clock">${CLK_ICON(g.clk.run)}<span class="num">${mmss(clockNow(), g.clk.run)}</span><b>${g.clk.run ? 'Stop' : 'Start'}</b></button>`;
+function paintPadClock(){ const el = $('#padclk'); if (el) el.outerHTML = padClock(); }
 /* ---------- game strip (scoreboard) ---------- */
 function renderBoard(){
   const st = R.st, T = g.teams, ru = R.ru;
@@ -1840,7 +1853,7 @@ function padHtml(){
   const acts = [['2', 'made', '2'], ['miss2', 'miss', 'miss2'], ['3', 'made', '3'], ['miss3', 'miss', 'miss3'], ['ft', 'made', 'ft'], ['ftm', 'miss', 'ftm'],
     ['r', 'act', 'r'], ['a', 'act', 'a'], ['s', 'act', 's'], ['b', 'act', 'b'], ['to', 'act', 'to'], ['f', 'act', 'f'], ['tf', 'act', 'tf']];
   const nextPer = st.per >= ru.n ? (st.score.A === st.score.H ? 'Tied: go to overtime' : `End of ${st.per > ru.n ? 'overtime' : 'regulation'}, final`) : `End of the ${perLong(st.per, ru)}`;
-  return `<div class="pad-hd"><span class="sit">${esc(ui.ctx.sit)}</span>${editing ? '' : `<span class="muted num">${mmss(clockNow())}</span>`}</div>
+  return `<div class="pad-hd"><span class="sit">${esc(ui.ctx.sit)}</span></div>
     ${editing ? `<div class="editing-bar"><span>${ui.ins ? `Adding a play before play ${ui.editing + 1}. Type it, then save.` : `Editing play ${ui.editing + 1}. Retype the line, then save.`}</span><button class="linkbtn" data-cancel-edit>Cancel</button></div>` : ''}${arrowBox}
     <div class="quick">
       <div class="qrow"><input id="qk" class="qk" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
@@ -1848,7 +1861,7 @@ function padHtml(){
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path fill="currentColor" d="M18 11a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.92V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-2.08A6 6 0 0 0 18 11Z"/></svg></button>` : ''}</div>
       <div class="qheard" id="qheard" aria-live="polite" hidden></div>
       <div class="qprev" id="qprev" aria-live="polite"></div>
-      <div class="actions"><button class="btn primary" id="qrec">${editing ? 'Save changes' : 'Record'}</button>
+      <div class="actions${editing || st.final ? '' : ' with-clk'}"><button class="btn primary" id="qrec">${editing ? 'Save changes' : 'Record'}</button>${editing || st.final ? '' : padClock()}
         ${editing ? '<button class="btn" data-cancel-edit>Cancel</button>' : `<button class="btn" data-undo ${g.plays.length ? '' : 'disabled'}>Undo last</button>`}</div>
       <div class="keys">${chips('A')}${chips('H')}
         <div class="krow">${acts.map(([k, c, v]) => `<button type="button" class="qkey ${c}" data-qkey="${v}">${k}</button>`).join('')}<button type="button" class="qkey act wide" data-qkey="tmo">tmo</button><button type="button" class="qkey act" data-qkey="bksp" aria-label="Delete">⌫</button></div></div>
@@ -2489,7 +2502,8 @@ document.addEventListener('click', e => {
   if ('endq' in d) return endq();
   if (d.tmo){ const [s, k] = d.tmo.split(':'); return timeout(s, k || '60'); }
   if (b.id === 'clk') return editClock();
-  if (b.id === 'clkgo'){ setClock(clockNow(), !g.clk.run); renderBoard(); return; }
+  if (b.id === 'clkgo'){ setClock(clockNow(), !g.clk.run); renderBoard(); paintPadClock(); return; }
+  if (b.id === 'padclk'){ setClock(clockNow(), !g.clk.run); renderBoard(); paintPadClock(); return focusQuick(); }
   if ('reopen' in d){
     // take off the final marker (or the last period end) so the game can go on
     const last = g.plays[g.plays.length - 1];
