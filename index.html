@@ -1824,7 +1824,8 @@ function editClock(){
   const inp = document.createElement('input');
   inp.className = 'st-clock num'; inp.id = 'clk'; inp.value = mmss(clockNow()); inp.inputMode = 'decimal';
   b.replaceWith(inp); inp.focus(); inp.select();
-  const done = ok => { const s = ok ? parseClock(inp.value) : null; if (s != null) setClock(s, false); renderBoard(); };
+  let over = false;   // Enter, then the blur its redraw causes: once only
+  const done = ok => { if (over) return; over = true; const s = ok ? parseClock(inp.value) : null; if (s != null) setClock(s, false); renderBoard(); paintPadClock(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
   inp.addEventListener('blur', () => done(true));
 }
@@ -1956,7 +1957,7 @@ function recordQuick(){
   const line = ui.qtext.trim();
   ui.qtext = ''; voiceClear();
   if (r.undo){ undo(); return focusQuick(); }
-  if (!n){ if (r.clk != null){ setClock(r.clk, g.clk.run); refresh(); toast('Clock set'); } return focusQuick(); }
+  if (!n){ if (r.clk != null){ setClock(r.clk, false); refresh(); toast('Clock set and stopped'); } return focusQuick(); }
   const plays = r.plays.map(p => JSON.parse(JSON.stringify(p)));
   const grp = plays.length > 1 ? 'x' + Date.now().toString(36) : null;
   plays.forEach((p, k) => { if (grp) p.grp = grp; if (k === 0) p.q = line; });
