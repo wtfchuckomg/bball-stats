@@ -1524,7 +1524,14 @@ function parseQuick1(raw, st){
         const ev = push({t:'tmo', s:null, n:'team', kind:k}); if (subj){ ev.s = subj.s; subj = null; } else need('team', ev); return;
       }
       case 'jump': {
-        const t = tok === 'arrow' ? 'arrow' : /jump|tip|win|won/.test(tok) ? 'jump' : 'poss';
+        let t = tok === 'arrow' ? 'arrow' : /jump|tip|win|won/.test(tok) ? 'jump' : 'poss';
+        // once the game's tip is done (the arrow is set), a "jump ball" is a held ball, a tie-up: it goes by the arrow
+        // (Chuck, 2026-12-07). The opening tip and an overtime's tip still read as who won the tip.
+        if (t === 'jump' && /jump/.test(tok) && st && st.arrow){
+          if (cur && cur.t === 'held' && !subj) return;   // "tie up, jump ball"
+          const ev = push({t:'held', s:null, n:'team'}); if (subj){ ev.s = subj.s; subj = null; } return;
+        }
+        if (cur && cur.t === 'held' && !subj && t === 'jump') return;
         if (cur && cur.t === 'jump' && !subj && tok !== 'arrow') return;   // "wins the tip", "jump ball won by"
         const ev = push({t, s:null, n:'team'}); if (subj){ ev.s = subj.s; subj = null; } else need('team', ev); return;
       }
@@ -1885,7 +1892,7 @@ function cheatHtml(a, h){
     [`${a}3 flagrant 1 · ${a}3 flagrant 2`, 'College: a flagrant 2 ejects, a flagrant 1 doesn\u2019t (in high school every flagrant ejects)'],
     [`${a}3 1 and 1 front end · ${a}3 1 and 1 makes both`, 'One-and-one (the halves rules): missed the front end / made both'],
     [`${a} 60-time · ${a} 30-time`, `${g.teams.A.name} full (60-second) / 30-second timeout. Three 60s and two 30s a game, one more 60 in each overtime.`],
-    ['held ball · arrow ' + a + ' · ' + a + ' ball', 'Held ball goes to the arrow team and flips it / set the arrow by hand / ' + g.teams.A.name + ' has the ball (at a period start, that flips the arrow)'],
+    ['held ball · jump ball · tie up · arrow ' + a + ' · ' + a + ' ball', 'Held ball (after the opening tip, jump ball and tie up are the same) goes to the arrow team and flips it / set the arrow by hand / ' + g.teams.A.name + ' has the ball (at a period start, that flips the arrow)'],
     [`${a}3-2 4:31`, 'A clock time anywhere on the line stamps the play and sets the game clock'],
     ['eoq · half · final', 'End of the period / halftime / end the game'],
     ['jump ' + a, `${g.teams.A.name} wins the tip (sets who has the ball)`],
