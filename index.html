@@ -1031,7 +1031,7 @@ function replay(g, upto = g.plays.length){
           if (p.paint || PAINT.includes(p.how)) S.team[p.s].pip += v;
           if (p.fb) S.team[p.s].fbp += v;
           if (p.ast) bump(p.ast.s, p.ast.n, 'ast');
-          e.text = `${who} makes ${what}${p.paint && !PAINT.includes(p.how) ? ' in the paint' : ''}${p.gt ? ` (goaltending${p.gtBy ? ` on ${name(p.gtBy.s, p.gtBy.n)}` : ''})` : ''}${p.ast ? ` (${name(p.ast.s, p.ast.n)} assists)` : ''}${p.fb ? ' on the fast break' : ''}`;
+          e.text = `${who} makes ${what}${p.paint && !PAINT.includes(p.how) ? ' in the paint' : ''}${p.gt ? ` (goaltending${p.gtBy ? ` on ${name(p.gtBy.s, p.gtBy.n)}` : ''})` : ''}${p.ast ? ` (${name(p.ast.s, p.ast.n)} assists)` : ''}`;
           e.tags.push(['score', `+${v}`]);
           st.lastMiss = null; st.poss = other(p.s); st.pot = null; st.scp = null;
         } else {
@@ -1892,7 +1892,7 @@ function cheatHtml(a, h){
     [`${a}3f · ${a}3f-${h}10 · ${a}3tf`, 'Personal foul / foul on #10 / technical. Bench technical: ' + a + ' tf'],
     [`${a}3ff · ${a}3f intentional · ${a}3 ejected`, 'Flagrant (ejects) / intentional / ejection. The 5th foul, a 2nd technical or a flagrant marks the player out.'],
     [`${a}3to-3sec · ${a}3to-backcourt`, 'Turnover kinds: travel, double, oob, 3sec, 5sec, 10sec, backcourt, lane, carry, badpass, shotclock. Plain ' + a + '3to is fine.'],
-    [`${a}3-2 paint · ${a}3-2 fb`, 'Points in the paint (layup, dunk, putback, tip-in count on their own) / a fast-break basket'],
+    [`${a}3-2 paint`, 'Points in the paint (layup, dunk, putback, tip-in count on their own)'],
     [`${a}3-2 goaltend`, 'Goaltending: the basket counts as a made shot. ' + a + '3 own basket = 2 points for ' + h + ', no player credited'],
     [`${a} to · ${a} r`, 'Team turnover / team rebound'],
     [`${a} team 2 · ${a} team ft`, 'Didn\u2019t see who scored: the points go on the TEAM line'],
@@ -2273,7 +2273,7 @@ function psTeam(){
   const rows = [
     ['Total FG%', s => psPct(S[s].fgm, S[s].fga)], ['3-Pt. FG%', s => psPct(S[s].tpm, S[s].tpa)], ['Free Throw%', s => psPct(S[s].ftm, S[s].fta)],
     ['Technical Fouls', s => S[s].tf || 'None']];
-  if (!R.box) rows.push(['Points in the Paint', s => S[s].pip], ['Points off Turnovers', s => S[s].pot], ['2nd Chance Points', s => S[s].scp], ['Fast Break Points', s => S[s].fbp]);
+  if (!R.box) rows.push(['Points in the Paint', s => S[s].pip], ['Points off Turnovers', s => S[s].pot], ['2nd Chance Points', s => S[s].scp]);
   if ((T.A.starters || []).length || (T.H.starters || []).length) rows.push(['Bench Points', bench]);
   return `<h2 class="ps-h">Team Statistics</h2><table class="ps-t ps-ts">
     <thead><tr><th>${esc(psName(T.A))}</th><th></th><th>${esc(psName(T.H))}</th></tr></thead>
@@ -2938,7 +2938,6 @@ function cmpRows(full){
     ['Points off Turnovers', s => S[s].pot],
     ['Second-Chance Points', s => S[s].scp],
     ['Points in the Paint', s => S[s].pip],
-    ['Fast-Break Points', s => S[s].fbp],
     ['Fouls', s => S[s].pf],
     ['Largest Lead', s => X.lead[s]],
     ['Biggest Run', s => X.bigRun[s]]];
@@ -3236,7 +3235,7 @@ function gameSheets(){
   };
   const teamRows = [['Points', 'pts'], ['Field goals made', 'fgm'], ['Field goals attempted', 'fga'], ['3-pointers made', 'tpm'], ['3-pointers attempted', 'tpa'], ['Free throws made', 'ftm'], ['Free throws attempted', 'fta'],
     ['Offensive rebounds', 'oreb'], ['Defensive rebounds', 'dreb'], ['Rebounds', 'reb'], ['Assists', 'ast'], ['Steals', 'stl'], ['Blocks', 'blk'], ['Turnovers', 'to'], ['Fouls', 'pf'], ['Technical fouls', 'tf'],
-    ['Points off turnovers', 'pot'], ['Second-chance points', 'scp'], ['Points in the paint', 'pip'], ['Fast-break points', 'fbp'], ['60-second timeouts used', 'tmo60'], ['30-second timeouts used', 'tmo30']];
+    ['Points off turnovers', 'pot'], ['Second-chance points', 'scp'], ['Points in the paint', 'pip'], ['60-second timeouts used', 'tmo60'], ['30-second timeouts used', 'tmo30']];
   return [
     {name:'Summary', rows:[hdr([`${T.A.name} at ${T.H.name}`]), ['Date', gameDay(g).toLocaleDateString()], ['Status', st.final ? 'Final' : `In progress, ${perName(st.per, ru)}`], [],
       hdr(['Team', ...cols.map(i => i < ru.n ? (ru.n === 2 ? `H${i + 1}` : `Q${i + 1}`) : 'OT'), 'Total']), ...both.map(s => [T[s].name, ...cols.map(i => lineVal(s, i)), st.score[s]]), [],
