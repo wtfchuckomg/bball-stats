@@ -1451,6 +1451,14 @@ function parseQuick1(raw, st){
     fadeaway:'fadeaway', runner:'runner', pullup:'pull-up jumper', stepback:'step-back jumper', reverse:'reverse layup', alleyoop:'alley-oop', turnaround:'turnaround jumper', finger:'finger roll',
     three:'3-pt shot', trey:'3-pt shot', triple:'3-pt shot'})[t] || null;
   const need = (field, ev) => { pendRole = {ev, field}; };
+  // the player who just rebounded, if the last thing on the line was his rebound (a team rebound can't shoot)
+  const rebounderOf = c => {
+    const pick = x => x && x.s && x.n != null && x.n !== 'team' && x.n !== 'coach' ? x : null;
+    if (!c) return null;
+    if (c.t === 'reb') return pick(c);
+    if ((c.t === 'shot' && c.made === false) || c.t === 'ft') return pick(c.reb);
+    return null;
+  };
   const actor = (ev, field = 'actor') => { if (subj){ ev.s = subj.s; ev.n = subj.n; subj = null; } else need(field, ev); };
 
   let next = null;   // the token after the one being handled
@@ -1459,6 +1467,8 @@ function parseQuick1(raw, st){
       case 'made': case 'miss': case 'shot': {
         const v = shotV(tok), made = kind === 'made' ? true : kind === 'miss' ? false : null;
         const sure = kind === 'made' && SURE_MADE.has(tok);   // "makes", "good": said made, not just "3"
+        // "a22 miss a10 rebound putback": a shot word right after a player's rebound is his shot (Chuck, 2026-12-09)
+        if (!subj && !pendRole){ const rb = rebounderOf(cur); if (rb) subj = {s:rb.s, n:rb.n}; }
         // "aug 10 shot miss" / "a3 miss 2": the word completes the shot already started.
         if (cur && cur.t === 'shot' && !subj){
           if (sure) cur.sure = true;
@@ -1646,6 +1656,7 @@ function parseQuick1(raw, st){
       subj = p; handle(kind, suf); continue;
     }
     if (isNum(tok)){
+      if ((tok === '2' || tok === '3') && !subj && !pendRole && rebounderOf(cur)){ handle('made', tok); continue; }   // "a22 miss a10 reb 2": #10 scores
       if (cur && cur.t === 'shot' && cur.v == null && (tok === '2' || tok === '3') && !subj){ cur.v = +tok; continue; }
       if (tok === '1' && cur && cur.t === 'shot' && cur.made && !subj){ cur.and1 = true; continue; }
       if (tok === '1' && subj && !cur){ handle('made', tok); continue; }
