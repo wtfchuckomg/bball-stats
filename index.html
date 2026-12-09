@@ -1605,7 +1605,8 @@ function parseQuick1(raw, st){
     if (['tmo30', 'tmo60'].includes(tok)){ handle('tmo', tok); continue; }
     if (/^ft\dof\d$/.test(tok)){ handle('ft', tok); continue; }
     if ((tok === '30' || tok === '60') && cur && cur.t === 'tmo' && !subj){ cur.kind = tok; continue; }
-    if (CONNECT.has(tok)) continue;
+    // a filler word, unless it's a team letter and number ("a1 ft" with a team keyed a is #1, not the filler a1)
+    if (CONNECT.has(tok) && !((x => x && teamOf(x[1], Q))(tok.match(/^([a-z]+?)(\d{1,2})$/)))) continue;
     // "hits a three": that "a" is an article, not a team, when a shot word follows
     if (tok === 'a' && next && ['made', 'miss', 'shot', 'ft'].includes(ACT_OF[next]) && !isNum(next)) continue;
     // "makes a 3", "misses a 2": after a shot word, "a 2" / "a 3" is the shot, not team A's #2 or #3
