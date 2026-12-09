@@ -1151,10 +1151,22 @@ function replay(g, upto = g.plays.length){
       case 'poss': st.poss = p.s; if (st.periodStart) st.arrow = other(p.s); e.text = `${T[p.s].abbr} ball${st.periodStart ? ` to start the ${perLong(st.per, ru)}${arrowTxt()}` : ''}`; e.tags.push(['info', 'Possession']); break;
       case 'arrow': st.arrow = p.s; e.text = `Possession arrow set to ${T[p.s].abbr}`; e.tags.push(['info', 'Arrow']); break;
       case 'held': {
-        if (p.s){ st.arrow = other(p.s); e.text = `Held ball, ${T[p.s].abbr} ball${arrowTxt()}${looseReb(p.s)}`; st.poss = p.s; }
-        else if (st.arrow){ const to = st.arrow; st.arrow = other(to); e.text = `Held ball, ${T[to].abbr} ball on the arrow${arrowTxt()}${looseReb(to)}`; st.poss = to; }
+        // A tie-up while a team has the ball that sends it to the other team is a turnover on the team that had it
+        // (on the player, when typed: "w10 tie up"), no steal (Chuck, 2026-12-09). A tie-up on a loose ball after a
+        // miss is a fight for the rebound: a team rebound, no turnover.
+        const had = st.lastMiss ? null : st.poss;
+        let to = null;
+        if (p.s){ st.arrow = other(p.s); to = p.s; e.text = `Held ball, ${T[p.s].abbr} ball${arrowTxt()}${looseReb(p.s)}`; st.poss = p.s; }
+        else if (st.arrow){ to = st.arrow; st.arrow = other(to); e.text = `Held ball, ${T[to].abbr} ball on the arrow${arrowTxt()}${looseReb(to)}`; st.poss = to; }
         else e.text = 'Held ball (no arrow set yet: type jump, or arrow, with the team)';
         e.tags.push(['info', 'Held ball']); st.lastMiss = null;
+        if (had && to && to !== had){
+          const n = p.by && p.by.s === had ? p.by.n : 'team';
+          bump(had, n, 'to'); e.toBy = {s:had, n};
+          e.text += `. ${n === 'team' ? T[had].abbr + ' team' : name(had, n)} turnover`;
+          e.tags.push(['to', 'Turnover']);
+          st.pot = to; st.scp = null;
+        }
         break;
       }
       case 'note': e.text = p.text || 'Note'; break;
@@ -1430,6 +1442,7 @@ function parseQuick1(raw, st){
     if (ev.t === 'to' && !ev.stl && p.s !== ev.s){ ev.stl = p; return true; }
     if (ev.t === 'foul' && !ev.on && p.s !== ev.s){ ev.on = p; return true; }
     if (ev.t === 'blk'){ Object.assign(ev, {t:'shot', s:p.s, n:p.n, v:ev.v || 2, made:false, blk:{s:ev.s, n:ev.n}}); delete ev.blk_; return true; }
+    if (ev.t === 'held' && p.n !== 'team' && p.n !== 'coach' && !ev.by){ ev.by = p; return true; }
     if ((ev.t === 'held' || ev.t === 'poss' || ev.t === 'jump' || ev.t === 'arrow' || ev.t === 'tmo') && p.n === 'team' && !ev.s){ ev.s = p.s; return true; }
     return false;
   };
@@ -1571,7 +1584,7 @@ function parseQuick1(raw, st){
         if (cur && cur.t === 'jump' && !subj && tok !== 'arrow') return;   // "wins the tip", "jump ball won by"
         const ev = push({t, s:null, n:'team'}); if (subj){ ev.s = subj.s; subj = null; } else need('team', ev); return;
       }
-      case 'held': { const ev = push({t:'held', s:null, n:'team'}); if (subj){ ev.s = subj.s; subj = null; } return; }
+      case 'held': { const ev = push({t:'held', s:null, n:'team'}); if (subj){ if (subj.n === 'team') ev.s = subj.s; else ev.by = subj; subj = null; } return; }   // "w10 tie up": #10 was tied up, the arrow decides
       case 'gt': {
         if (cur && cur.t === 'shot' && !subj){ cur.made = true; cur.gt = true; return; }
         const ev = push({t:'shot', s:null, n:null, v:null, made:true, gt:true}); actor(ev, 'shooter'); return;
@@ -1671,7 +1684,7 @@ function parseQuick1(raw, st){
   const plays = [];
   for (const ev of events){
     if (ev.t === 'blk' && ev.n == null) return {error:'Who blocked the shot?'};
-    if (ev.t === 'held' && ev.s == null){ plays.push({t:'held'}); continue; }
+    if (ev.t === 'held' && ev.s == null){ plays.push(ev.by ? {t:'held', by:pl(ev.by)} : {t:'held'}); continue; }
     if (ev.s == null || (ev.n == null && !['tmo', 'jump', 'poss', 'arrow', 'held'].includes(ev.t))) return {error:roleName[ev.t === 'shot' || ev.t === 'ft' ? 'shooter' : ev.t === 'tmo' || ev.t === 'jump' || ev.t === 'poss' || ev.t === 'arrow' ? 'team' : 'actor']};
     if (ev.t === 'shot'){
       if (ev.made == null) return {error:`Made or missed? ${Q.key[ev.s]}${ev.n}-2 or ${Q.key[ev.s]}${ev.n}-miss2`};
@@ -1696,7 +1709,7 @@ function parseQuick1(raw, st){
     else if (ev.t === 'foul'){ const p = {t:'foul', s:ev.s, n:ev.n, kind:ev.kind || 'p'}; if (ev.on) p.on = pl(ev.on); if (ev.how) p.how = ev.how; plays.push(p); }
     else if (ev.t === 'tmo') plays.push({t:'tmo', s:ev.s, kind:ev.kind || '60'});
     else if (ev.t === 'jump' || ev.t === 'poss' || ev.t === 'arrow') plays.push({t:ev.t, s:ev.s});
-    else if (ev.t === 'held') plays.push({t:'held', s:ev.s});
+    else if (ev.t === 'held') plays.push(ev.by ? {t:'held', s:ev.s, by:pl(ev.by)} : {t:'held', s:ev.s});
     else if (ev.t === 'own' || ev.t === 'eject'){ if (ev.n === 'team' || (ev.t === 'own' && ev.n === 'coach')) return {error:'That needs a player number.'}; plays.push({t:ev.t, s:ev.s, n:ev.n}); }
     else if (ev.t === 'viol') plays.push({t:'viol', s:ev.s, n:ev.n, kind:ev.kind});
   }
@@ -2428,7 +2441,7 @@ function psPlays(){
       case 'tmo': add(p.s, `TIMEOUT ${p.kind === '30' ? '30SEC' : '60SEC'} by TEAM`); break;
       case 'viol': add(p.s, `${String(p.kind || 'violation').toUpperCase()} by ${N(p.s, p.n || 'team')}`); break;
       case 'eject': add(p.s, `EJECTION by ${N(p.s, p.n)}`); break;
-      case 'held': loose(); break;
+      case 'held': loose(); if (e.toBy) add(e.toBy.s, `TURNOVER by ${N(e.toBy.s, e.toBy.n)}`); break;
       case 'own': add(e.s, `GOOD SHOT (wrong basket) by ${N(p.s, p.n)}`, null, 2); break;
       default: break;   // tip, possession arrow, period ends and notes aren't lines on the sheet
     }
