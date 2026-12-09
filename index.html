@@ -2315,17 +2315,21 @@ function psPlayers(s){
   const list = Object.values(all).filter(p => p.n !== 'team' && played(p, five));
   return [...list.filter(p => five.includes(p.n)).sort(by), ...list.filter(p => !five.includes(p.n)).sort(by)];
 }
-// shooting by half: the 1st half from a replay stopped where the 2nd half starts; overtime gets its own line
+// shooting by period: each from a replay stopped where the next period starts, less the one before
 function psSummary(s){
   const G = R.S.team[s], ru = R.ru, K = ['fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta'];
   const at = cut => cut < 0 ? G : replay(g, cut).S.team[s];
   const diff = (x, y) => Object.fromEntries(K.map(k => [k, x[k] - (y ? y[k] : 0)]));
   const rows = [];
   if (!R.box){
-    const c2 = R.log.findIndex(e => e.per > ru.n / 2), c3 = R.log.findIndex(e => e.per > ru.n);
-    const h1 = at(c2), reg = at(c3);
-    rows.push(['First Half', diff(h1), 2], ['Second Half', diff(reg, h1), 2]);
-    if (c3 >= 0) rows.push(['Overtime', diff(G, reg), 2]);
+    // a line for every period played (Chuck, 2026-12-09: "quarter by quarter not just half")
+    const last = R.log.length ? R.log[R.log.length - 1].per : 1;
+    let prev = null;
+    for (let q = 1; q <= last; q++){
+      const cut = R.log.findIndex(e => e.per > q), now = q === last || cut < 0 ? G : at(cut);
+      rows.push([perLong(q, ru).replace(/\b\w/g, c => c.toUpperCase()), diff(now, prev), 2]);
+      prev = now;
+    }
   }
   rows.push(['Total', G, 1]);
   const cell = (m, a, d) => `<td><i>${m}-${a}</i>${psPct(m, a, d)}</td>`;
