@@ -1319,7 +1319,15 @@ function tokenize(s){
 
 // Several times on one line split it into plays, each at its own time:
 // "b11 to n4 s 9:34 n4-2 fouled b1 9:28". Times go after their play, or before it if the line starts with one.
-const CLK_TOK = /^(\d{0,2}:\d\d(\.\d)?|\d{1,2}\.\d)$/;
+// 6:23, 6;23 and 623 are all 6:23 (jerseys never run past two digits); 7.3 = 7.3 seconds left.
+function clkOf(t){
+  t = String(t);
+  let m = t.match(/^(\d{0,2})[:;](\d\d(?:\.\d)?)$/); if (m && +m[2] < 60) return (+m[1] || 0) * 60 + +m[2];
+  m = t.match(/^(\d{1,2})(\d\d)$/); if (m && t.length >= 3 && +m[2] < 60 && +m[1] <= 20) return +m[1] * 60 + +m[2];
+  if (/^\d{1,2}\.\d$/.test(t) && +t < 60) return +t;
+  return null;
+}
+const CLK_TOK = {test: t => clkOf(t) != null};
 function parseQuick(raw, st){
   const words = String(raw || '').trim().split(/\s+/), at = words.filter(w => CLK_TOK.test(w)).length;
   if (at < 2) return parseQuick1(raw, st);
@@ -1349,8 +1357,7 @@ function parseQuick1(raw, st){
   if (UNDO_WORDS.includes(toks[0]) && toks.length === 1) return {undo:true};
   let clk = null;
   toks = toks.filter(t => {
-    if (/^\d{0,2}:\d\d(\.\d)?$/.test(t)){ const [m, s] = t.split(':'); clk = (+m || 0) * 60 + +s; return false; }
-    if (/^\d{1,2}\.\d$/.test(t) && +t < 60){ clk = +t; return false; }   // 7.3 = 7.3 seconds left
+    const c = clkOf(t); if (c != null){ clk = c; return false; }
     return true;
   });
   if (!toks.length) return {plays:[], clk};
