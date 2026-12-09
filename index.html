@@ -2282,7 +2282,7 @@ function psPlayers(s){
   const T = g.teams[s], five = T.starters || [];
   const all = {...Object.fromEntries(five.map(n => [n, Object.assign(zeros(PL_KEYS), {n})])), ...R.S.pl[s]};
   const list = Object.values(all).filter(p => p.n !== 'team' && played(p, five)).sort((a, b) => (+a.n) - (+b.n));
-  return [...list.filter(p => five.includes(p.n)), ...list.filter(p => !five.includes(p.n))];
+  return [...list.filter(p => five.includes(p.n)), ...list.filter(p => !five.includes(p.n)).sort((a, b) => b.pts - a.pts || (+a.n) - (+b.n))];
 }
 function psTeam(){
   const S = R.S.team, T = g.teams;
@@ -2886,10 +2886,10 @@ function boxTable(s, S = R.S){
   // a player shows once he's in the books (any stat, a starter, or fouled out/ejected), not before (Chuck, 2026-12-04)
   const all = S.pl[s];
   const rows = Object.values(all).filter(p => played(p, T[s].starters)).sort((a, b) => b.pts - a.pts || b.reb - a.reb || b.ast - a.ast || (+a.n) - (+b.n));
-  // starters set in Setup get their own section, then reserves, both in number order; otherwise one list
+  // starters set in Setup get their own section in number order, then reserves by points (Chuck, 2026-12-08); otherwise one list
   const five = T[s].starters || [];
   const starters = five.map(n => all[n] || Object.assign(zeros(PL_KEYS), {n})).sort((a, b) => a.n - b.n);
-  const reserves = rows.filter(p => !five.includes(p.n)).sort((a, b) => (+a.n) - (+b.n));
+  const reserves = rows.filter(p => !five.includes(p.n));
   const sec = l => `<tr class="bx-sec"><td>${l}</td><td colspan="${shotsOnly(g) ? 4 : BOX_COLS.length}"></td></tr>`;
   const sch = ui.viewer && schoolOf(T[s].name), who = n => { const nm = rosterName(s, n); return nm && sch ? `<a class="pname" href="?player=${encodeURIComponent(nm)}&team=${encodeURIComponent(sch)}&in=state&g=${sexOf(g) === 'g' ? 'girls' : 'boys'}">${esc(nm)}</a>` : esc(nm || ''); };
   const so = shotsOnly(g), cols = so ? BOX_COLS.slice(0, 4) : BOX_COLS, cells = p => so ? boxRow(p).slice(0, 4) : boxRow(p);
