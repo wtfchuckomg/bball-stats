@@ -1224,6 +1224,7 @@ function replayBox(g){
 const CONNECT = new Set(['by', 'the', 'and', '&', 'with', 'on', 'from', 'of', 'for', 'off', 'it', 'his', 'her', 'then', 'at', 'in', 'is', 'was',
   'gets', 'get', 'goes', 'go', 'ball', 'pt', 'pts', 'point', 'points', 'pointer', 'throw', 'throws', 'out', 'up', 'over', 'a1', 'into', 'down', 'court', 'line', 'floor', 'back',
   'bench', 'coach', 'called', 'call', 'whistle', 'violation', 'to-the']);
+const SURE_MADE = new Set(['made', 'make', 'makes', 'hit', 'hits', 'good', 'scores', 'score', 'scored', 'basket', 'fg']);
 const ACT = {
   made:  ['made', 'make', 'makes', 'hit', 'hits', 'good', 'scores', 'score', 'scored', 'basket', 'layup', 'layin', 'jumper', 'dunk', 'jam', 'slam', 'tip', 'tipin', 'putback', 'floater', 'hook', 'bank',
           'fadeaway', 'runner', 'pullup', 'stepback', 'reverse', 'alleyoop', 'turnaround', 'finger', '2', '3', '2pt', '3pt', '2p', '3p', 'two', 'three', 'trey', 'triple', 'fg'],
@@ -1444,8 +1445,10 @@ function parseQuick1(raw, st){
     switch (kind){
       case 'made': case 'miss': case 'shot': {
         const v = shotV(tok), made = kind === 'made' ? true : kind === 'miss' ? false : null;
+        const sure = kind === 'made' && SURE_MADE.has(tok);   // "makes", "good": said made, not just "3"
         // "aug 10 shot miss" / "a3 miss 2": the word completes the shot already started.
         if (cur && cur.t === 'shot' && !subj){
+          if (sure) cur.sure = true;
           const flip = kind === 'miss' && cur.fresh;
           if (cur.made == null || (cur.v == null && v != null) || flip || made == null || made === cur.made){
             if (made != null && (cur.made == null || flip)) cur.made = made;
@@ -1465,6 +1468,7 @@ function parseQuick1(raw, st){
         // "and one" as "and 1"
         if (tok === '1' && cur && cur.t === 'shot' && cur.made && !subj){ cur.and1 = true; return; }
         const ev = push({t:'shot', s:null, n:null, v, made, how:shotHow(tok)});
+        if (sure) ev.sure = true;
         actor(ev, 'shooter');
         return;
       }
@@ -1652,6 +1656,17 @@ function parseQuick1(raw, st){
   if (pendRole && pendRole.field === 'reb' && pendRole.ev.oobReb){ pendRole.ev.reb = {s:other(pendRole.ev.s), n:'team'}; pendRole = null; }
   if (pendRole) return {error:roleName[pendRole.field] || 'Who?'};
   if (!events.length) return {error:'Nothing to record on that line.'};
+  // A rebound right after a shot means the shot missed (Chuck, 2026-12-09: "a22 3 reb w32" kept counting as a make).
+  // Only a shot typed as just "3" or "layup": "makes", "good", an assist, a foul or goaltending keeps it made.
+  for (let k = 0; k < events.length - 1; k++){
+    const ev = events[k], nx = events[k + 1];
+    if (nx.t !== 'reb' || nx.s == null) continue;
+    if (ev.t === 'shot' && ev.made === true && !ev.sure && !ev.ast && !ev.foul && !ev.and1 && !ev.gt && !ev.reb){
+      ev.made = false; ev.reb = {s:nx.s, n:nx.n, kind:nx.kind || null}; events.splice(k + 1, 1);
+    } else if (ev.t === 'ft' && !ev.summary && !ev.reb && ev.seq.length && ev.seq[ev.seq.length - 1].made && !ev.seq[ev.seq.length - 1].sure){
+      ev.seq[ev.seq.length - 1].made = false; ev.reb = {s:nx.s, n:nx.n, kind:nx.kind || null}; events.splice(k + 1, 1);
+    }
+  }
   // tidy each event into a play
   const plays = [];
   for (const ev of events){
