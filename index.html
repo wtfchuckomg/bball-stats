@@ -2020,13 +2020,33 @@ function quickPreview(){
   el.className = 'qprev ok';
   el.innerHTML = `${lines.map(e => `<div>${esc(e.text)}</div>`).join('')}${[...out].map(t => `<div class="qwarn">${esc(t)}</div>`).join('')}<div class="next">Then: ${esc(rr.sit)}</div>`;
 }
+// Up arrow in the entry box brings back the lines already recorded, newest first; down goes back toward what was
+// being typed (Chuck, 2026-12-10: "key on FTs so I don't have to type things again"). Kept on this device.
+const QHIST_KEY = 'bb-qhist';
+let qhist = (() => { try { return JSON.parse(localStorage.getItem(QHIST_KEY) || '[]').filter(x => typeof x === 'string'); } catch (e){ return []; } })(), qhi = null, qdraft = '';
+function qhistAdd(line){
+  qhi = null; qdraft = '';
+  if (!line || /^(u|undo)$/i.test(line)) return;
+  if (qhist[qhist.length - 1] !== line) qhist.push(line);
+  qhist = qhist.slice(-50);
+  try { localStorage.setItem(QHIST_KEY, JSON.stringify(qhist)); } catch (e){}
+}
+function qhistStep(inp, dir){
+  if (!qhist.length) return false;
+  if (qhi == null){ if (dir > 0) return false; qdraft = inp.value; qhi = qhist.length; }
+  qhi = Math.max(0, qhi + dir);
+  const v = qhi >= qhist.length ? qdraft : qhist[qhi];
+  if (qhi >= qhist.length) qhi = null;
+  inp.value = v; ui.qtext = v; inp.setSelectionRange(v.length, v.length); quickPreview();
+  return true;
+}
 function recordQuick(){
   if (trackLocked()) return lockedToast();
   const {r, n} = quickResult(ui.qtext);
   if (!r) return;
   if (r.error){ const el = $('#qprev'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
   const line = ui.qtext.trim();
-  ui.qtext = ''; voiceClear();
+  ui.qtext = ''; voiceClear(); qhistAdd(line);
   if (r.undo){ undo(); return focusQuick(); }
   if (!n){ if (r.clk != null){ setClock(r.clk, false); refresh(); toast('Clock set and stopped'); } return focusQuick(); }
   const plays = r.plays.map(p => JSON.parse(JSON.stringify(p)));
@@ -2710,6 +2730,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.target.id === 'qk' && e.key === 'Enter'){ e.preventDefault(); recordQuick(); }
+  if (e.target.id === 'qk' && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && qhistStep(e.target, e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
   if (e.target.id === 'qk' && e.key === 'Escape' && ui.editing != null){ ui.editing = null; ui.ins = false; ui.qtext = ''; ui.ctx = R; renderPad(); renderView(); }
 });
 document.addEventListener('change', e => {
