@@ -1126,7 +1126,10 @@ function replay(g, upto = g.plays.length){
         const who = p.n === 'team' ? `${T[p.s].abbr} bench` : name(p.s, p.n);
         const what = kind === 't' ? 'technical foul' : kind === 'o' ? 'offensive foul' : kind === 'f' ? 'flagrant foul' : kind === 'f1' ? 'flagrant 1 foul' : kind === 'f2' ? 'flagrant 2 foul'
           : kind === 'i' ? 'intentional foul' : p.how ? `${p.how} foul` : looseB ? 'loose-ball foul' : 'personal foul';
-        e.text = `${who} ${p.dbl ? 'double ' : ''}${what}${p.on ? ` on ${name(p.on.s, p.on.n)}` : ''}${dq}`;
+        // the player's own foul count, unless the foul-out line already says it (Chuck, 2026-12-11)
+        const fp = p.n === 'team' ? null : P(p.s, p.n);
+        const nth = fp && fp.pf && !/foul/.test(dq) ? ` (${ord(fp.pf)})` : '';
+        e.text = `${who} ${p.dbl ? 'double ' : ''}${what}${nth}${p.on ? ` on ${name(p.on.s, p.on.n)}` : ''}${dq}`;
         if (kind === 'o'){ bump(p.s, p.n, 'to'); e.text += ' (turnover)'; e.tags.push(['to', 'Turnover']); st.poss = other(p.s); st.pot = other(p.s); st.scp = null; }
         const b = bonusOf(p.s);
         e.text += ` · ${T[p.s].abbr} team foul ${st.fouls[p.s]}${b ? ', ' + b : ''}${lr}`;
