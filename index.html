@@ -582,15 +582,20 @@ body.starting #sharebtn,body.starting .navtools [data-open="setup"],body.startin
 .ldr-line{grid-area:line;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ldr-big{grid-area:big;font:800 21px/1 var(--cond);color:var(--ink-2)}
 .ldr-empty{grid-template-areas:"mark name name"}
-.cmp-teams{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font:700 14px/1 var(--cond);text-transform:uppercase;color:var(--ink-2)}
-.cmp-teams span{display:inline-flex;align-items:center;gap:8px}
-.cmp{padding:9px 0;border-bottom:1px solid var(--line-2)}
-.cmp:last-of-type{border-bottom:0}
-.cmp-top{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline}
-.cmp-top b{font:600 15px/1.2 var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}
-.cmp-top span{text-align:center;color:var(--muted);font-size:13px}
-.cmp-bar{display:flex;gap:3px;margin-top:6px;height:6px}
-.cmp-bar i{display:block;border-radius:3px;min-width:3px}
+.cmp-teams{display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px;font:400 13px/1 var(--sans);text-transform:uppercase;color:var(--ink-2)}
+.cmp-teams span{display:inline-flex;align-items:center;gap:10px}
+.cmp-key{display:inline-block;width:12px;height:12px;border-radius:2px}
+.cmp{padding:9px 0 7px}
+.cmp-top{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.cmp-top b{font:700 16px/1.2 var(--sans);color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.cmp-top b small{font:400 12px/1 var(--sans);color:var(--muted);margin:0 4px;letter-spacing:0}
+.cmp-top span{text-align:center;color:var(--ink-2);font:400 13px/1.2 var(--sans)}
+.cmp-bar{display:flex;gap:2px;margin-top:6px;height:6px}
+.cmp-bar i{display:block;border-radius:3px;min-width:4px}
+.cmp-bar.two{gap:14%}
+.cmp-half{flex:1;display:flex;background:#c8c8c8;border-radius:3px;overflow:hidden}
+.cmp-half.h{justify-content:flex-end}
+.cmp-half i{border-radius:0;min-width:0}
 
 /* box score tables */
 .bx-team{display:flex;align-items:center;gap:8px;font:600 15px/1.2 var(--sans);color:var(--ink-2);margin-bottom:8px}
@@ -1856,6 +1861,20 @@ const CLK_ICON = run => run ? '<svg viewBox="0 0 12 12" aria-hidden="true"><rect
 const padClock = () => `<button type="button" class="padclk${g.clk.run ? ' run' : ''}" id="padclk" aria-label="${g.clk.run ? 'Stop' : 'Start'} the clock">${CLK_ICON(g.clk.run)}<span class="num">${mmss(clockNow(), g.clk.run)}</span><b>${g.clk.run ? 'Stop' : 'Start'}</b></button>`;
 function paintPadClock(){ const el = $('#padclk'); if (el) el.outerHTML = padClock(); }
 /* ---------- game strip (scoreboard) ---------- */
+// The header's record, ESPN style "12-12, 6-8 Away": worked out from every shared game through this one, once they've
+// loaded (Chuck, 2026-12-11); a record the scorer typed, or plain Away/Home, until then.
+function headRec(s){
+  const typed = g.teams[s].rec || (s === 'A' ? 'Away' : 'Home');
+  if (!fan.ready || g.sample) return typed;
+  const sex = sexOf(g), key = `${sex}|${g.id}|${g.plays.length}|${R.st.final ? 1 : 0}`;
+  if (headRec.key !== key || headRec.remote !== fan.remote){
+    headRec.key = key; headRec.remote = fan.remote;
+    const keep = fan.sex; fan.sex = sex;
+    try { headRec.out = recThrough(fanGames())[g.id] || null; } catch (e) { headRec.out = null; } finally { fan.sex = keep; }
+  }
+  const r = headRec.out && headRec.out[s];
+  return r && r.startsWith('(') ? r.slice(1, -1) : typed;
+}
 function renderBoard(){
   const st = R.st, T = g.teams, ru = R.ru;
   // timeouts left: big dots for 60s, small for 30s
@@ -1867,7 +1886,7 @@ function renderBoard(){
     const has = !st.final && st.poss === s, b = R.bonusOf(s);
     return `<div class="st-side ${s === 'H' ? 'home' : 'away'}${won && won !== s ? ' lose' : ''}" style="--tc:${esc(T[s].color)}">
       <div class="st-logo">${teamMark(s, 64)}</div>
-      <div class="st-id"><div class="st-name">${esc(fullName(T[s]))}</div><div class="st-rec">${esc(T[s].rec ? T[s].rec : s === 'A' ? 'Away' : 'Home')}</div></div>
+      <div class="st-id"><div class="st-name">${esc(fullName(T[s]))}</div><div class="st-rec">${esc(headRec(s))}</div></div>
       <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${has ? '<span class="st-poss" title="Has the ball"></span>' : ''}${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
         ${st.final || shotsOnly(g) ? '' : `<div class="st-fouls ${b ? 'bonus' : ''}" title="${st.fouls[s]} team ${st.fouls[s] === 1 ? 'foul' : 'fouls'} this ${ru.n === 2 ? 'half' : 'quarter'}">${b ? `<span class="bn">${b}</span>` : `${st.fouls[s]} ${st.fouls[s] === 1 ? 'foul' : 'fouls'}`}</div>
         <div class="st-tos" title="${st.tos[s].f} full and ${st.tos[s].s} thirty-second timeouts left">${dots(s)}</div>`}</div></div>`;
@@ -3105,14 +3124,36 @@ function viewBoxSplit(){
     + boxTable('A', S) + boxTable('H', S);
 }
 
-/* ---------- Team Stats: bars in team colors ---------- */
+/* ---------- Team Stats: ESPN's basketball card (Chuck, 2026-12-11, the OKC-PHX card): the visitors striped and the home
+   team solid, as on the football site. Shooting rows get a bar each, filled to the team's own percentage over grey, with
+   made-tried beside the percentage; every other row is one bar split between the teams. ---------- */
+// A color too pale to see on the white card (a gold, a silver) draws in the page's ink instead.
+function barInk(c){
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(c || ''));
+  if (!m) return 'var(--ink-2)';
+  const n = parseInt(m[1], 16), lum = (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255;
+  return lum > 0.8 ? 'var(--ink-2)' : '#' + m[1];
+}
+const cmpFill = (s, c) => s === 'A' ? `repeating-linear-gradient(135deg,${c} 0 2px,transparent 2px 5px)` : c;
+// Share of the game each team spent ahead: the clock between plays (typed times, the rest spread evenly), the score after each.
+function pctLed(){
+  if (R.box || !R.log.length) return null;
+  const ru = R.ru, reg = ru.per * 60, ot = ru.ot * 60, perSec = per => per > ru.n ? ot : reg;
+  const {est} = wpClock(g, R.log, perSec, R.st.final);
+  const at = (per, c) => per > ru.n ? ru.n * reg + (per - ru.n - 1) * ot + (ot - c) : (per - 1) * reg + (reg - c);
+  const led = {A:0, H:0}; let t0 = 0, m0 = 0;
+  const add = t => { if (t > t0){ if (m0 > 0) led.A += t - t0; else if (m0 < 0) led.H += t - t0; t0 = t; } };
+  R.log.forEach((e, i) => { add(at(e.per, est[i] == null ? perSec(e.per) : est[i])); m0 = e.A - e.H; });
+  if (R.st.final) add(at(R.st.per, 0));
+  return t0 ? {A:Math.round(led.A / t0 * 100), H:Math.round(led.H / t0 * 100)} : null;
+}
 function cmpRows(full){
-  const S = R.S.team, X = R.X, T = g.teams;
-  const conv = (m, a) => `${m}-${a}`;
+  const S = R.S.team, X = R.X, T = g.teams, ink = {A:barInk(T.A.color), H:barInk(T.H.color)};
+  const pl = R.box || shotsOnly(g) ? null : pctLed();
   const rows = [
-    ['Field Goals', s => S[s].fga ? S[s].fgm / S[s].fga : 0, s => `${conv(S[s].fgm, S[s].fga)} (${pct(S[s].fgm, S[s].fga)}%)`],
-    ['3-Pointers', s => S[s].tpa ? S[s].tpm / S[s].tpa : 0, s => `${conv(S[s].tpm, S[s].tpa)} (${pct(S[s].tpm, S[s].tpa)}%)`],
-    ['Free Throws', s => S[s].fta ? S[s].ftm / S[s].fta : 0, s => `${conv(S[s].ftm, S[s].fta)} (${pct(S[s].ftm, S[s].fta)}%)`],
+    ['Field Goal %', s => [S[s].fgm, S[s].fga]],
+    ['Three Point %', s => [S[s].tpm, S[s].tpa]],
+    ['Free Throw %', s => [S[s].ftm, S[s].fta]],
     ['Rebounds', s => S[s].reb],
     ['Offensive Rebounds', s => S[s].oreb],
     ['Assists', s => S[s].ast],
@@ -3123,20 +3164,31 @@ function cmpRows(full){
     ['Second-Chance Points', s => S[s].scp],
     ['Points in the Paint', s => S[s].pip],
     ['Fouls', s => S[s].pf],
+    ...(pl ? [['Percent Led', s => pl[s], s => `${pl[s]}%`]] : []),
     ['Largest Lead', s => X.lead[s]],
     ['Biggest Run', s => X.bigRun[s]]];
-  const box = shotsOnly(g) ? rows.filter(r => ['Field Goals', '3-Pointers', 'Free Throws'].includes(r[0]))
-    : R.box ? rows.filter(r => !['Points off Turnovers', 'Second-Chance Points', 'Points in the Paint', 'Fast-Break Points', 'Biggest Run'].includes(r[0])) : rows;
-  const keep = full ? box : box.filter(r => ['Field Goals', '3-Pointers', 'Free Throws', 'Rebounds', 'Assists', 'Turnovers'].includes(r[0]));
+  const SH = ['Field Goal %', 'Three Point %', 'Free Throw %'];
+  const box = shotsOnly(g) ? rows.filter(r => SH.includes(r[0]))
+    : R.box ? rows.filter(r => !['Points off Turnovers', 'Second-Chance Points', 'Points in the Paint', 'Biggest Run', 'Largest Lead'].includes(r[0])) : rows;
+  const SHORT = [...SH, 'Turnovers', 'Rebounds', 'Percent Led', 'Largest Lead'];   // ESPN's order
+  const keep = full ? box : box.filter(r => SHORT.includes(r[0])).sort((x, y) => SHORT.indexOf(x[0]) - SHORT.indexOf(y[0]));
   return keep.map(([label, v, show]) => {
+    if (SH.includes(label)){
+      const p = s => { const [m, a] = v(s); return a ? Math.round(m / a * 100) : 0; }, ma = s => { const [m, a] = v(s); return `${m}-${a}`; };
+      const half = s => `<div class="cmp-half ${s === 'H' ? 'h' : ''}"><i style="width:${p(s)}%;background:${cmpFill(s, ink[s])}"></i></div>`;
+      return `<div class="cmp pc"><div class="cmp-top"><b>${p('A')}%<small>(${ma('A')})</small></b><span>${label}</span><b><small>(${ma('H')})</small>${p('H')}%</b></div>
+        <div class="cmp-bar two">${half('A')}${half('H')}</div></div>`;
+    }
     const a = Math.max(0, v('A')), h = Math.max(0, v('H')), tot = a + h, wa = tot ? a / tot * 100 : 50;
+    const seg = (s, w) => w > 0 ? `<i style="width:${w}%;background:${tot ? cmpFill(s, ink[s]) : 'var(--line)'}"></i>` : '';
     return `<div class="cmp"><div class="cmp-top"><b>${show ? show('A') : v('A')}</b><span>${label}</span><b>${show ? show('H') : v('H')}</b></div>
-      <div class="cmp-bar"><i style="width:${wa}%;background:${tot ? esc(T.A.color) : 'var(--line)'}"></i><i style="width:${100 - wa}%;background:${tot ? esc(T.H.color) : 'var(--line)'}"></i></div></div>`;
+      <div class="cmp-bar">${seg('A', wa)}${seg('H', 100 - wa)}</div></div>`;
   }).join('');
 }
 function cardCmp(full){
+  const T = g.teams, key = s => `<i class="cmp-key" style="background:${cmpFill(s, barInk(T[s].color))}"></i>`;
   return `<section class="card"><div class="card-hd"><h2 class="card-title">Team Stats</h2></div>
-    <div class="cmp-teams"><span>${teamMark('A', 26)}${esc(ab('A'))}</span><span>${esc(ab('H'))}${teamMark('H', 26)}</span></div>
+    <div class="cmp-teams"><span>${teamMark('A', 40)}${key('A')}${esc(ab('A'))}</span><span>${esc(ab('H'))}${key('H')}${teamMark('H', 40)}</span></div>
     ${cmpRows(full)}${full ? '' : '<div class="card-ft"><button class="linkbtn2" data-tab="team">Full Team Stats</button></div>'}</section>`;
 }
 
@@ -4852,6 +4904,7 @@ function watchPublic(fsM, fsdb){
     fan.remote = next; fan.err = ''; fan.ready = true;
     if (fan.on){ sexByGames(); renderFan(); }
     renderStrip();
+    if (!fan.on && g && R) try { renderBoard(); } catch (e) {}
   }, () => { fan.err = 'Shared games can’t be loaded right now.'; fan.ready = true; if (fan.on) renderFan(); });
 }
 async function startFan(){
