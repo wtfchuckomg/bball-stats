@@ -1024,7 +1024,7 @@ function replay(g, upto = g.plays.length){
     if (pl.pf >= 5){ pl.dq = 'fouled out'; return `, ${ord(pl.pf)} foul, fouls out`; }
     return '';
   };
-  // A missed shot still in the air (nobody rebounded it) when a held ball or a loose-ball foul stops play: the team
+  // A missed shot still in the air (nobody rebounded it) when a held ball stops play: the team
   // that gets the ball is credited with a team rebound, the stat crews' rule.
   const looseReb = s => { if (!st.lastMiss || !s) return ''; const off = rebound(s, 'team', st.lastMiss === s ? 'o' : 'd'); return `. ${T[s].abbr} team ${off ? 'offensive' : 'defensive'} rebound`; };
   const PAINT = ['layup', 'dunk', 'putback', 'tip-in', 'reverse layup', 'alley-oop', 'hook', 'jam'];
@@ -1114,11 +1114,18 @@ function replay(g, upto = g.plays.length){
         const kind = p.kind || 'p';
         // a foul on the rebound: the fouled team's ball (not a shooting foul typed on its own line, on the shooter)
         const onShooter = p.how === 'shooting' || (p.on && st.missBy && p.on.s === st.missBy.s && String(p.on.n) === st.missBy.n);
-        const lr = kind !== 't' && kind !== 'o' && !p.dbl && !onShooter ? looseReb(other(p.s)) : '';
+        // a foul with the shot still loose: a loose-ball foul, the fouled team's ball, no team rebound (Chuck, 2026-12-10)
+        const lr = '';
+        let looseB = false;
+        if (st.lastMiss && kind !== 't' && kind !== 'o' && !p.dbl && !onShooter){
+          const to = other(p.s);
+          if (st.lastMiss === to) st.scp = to; else { st.pot = null; st.scp = null; }
+          st.poss = to; st.lastMiss = null; looseB = true;
+        }
         const dq = foul(p.s, p.n, kind);
         const who = p.n === 'team' ? `${T[p.s].abbr} bench` : name(p.s, p.n);
         const what = kind === 't' ? 'technical foul' : kind === 'o' ? 'offensive foul' : kind === 'f' ? 'flagrant foul' : kind === 'f1' ? 'flagrant 1 foul' : kind === 'f2' ? 'flagrant 2 foul'
-          : kind === 'i' ? 'intentional foul' : p.how ? `${p.how} foul` : 'personal foul';
+          : kind === 'i' ? 'intentional foul' : p.how ? `${p.how} foul` : looseB ? 'loose-ball foul' : 'personal foul';
         e.text = `${who} ${p.dbl ? 'double ' : ''}${what}${p.on ? ` on ${name(p.on.s, p.on.n)}` : ''}${dq}`;
         if (kind === 'o'){ bump(p.s, p.n, 'to'); e.text += ' (turnover)'; e.tags.push(['to', 'Turnover']); st.poss = other(p.s); st.pot = other(p.s); st.scp = null; }
         const b = bonusOf(p.s);
