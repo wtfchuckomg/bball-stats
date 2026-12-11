@@ -122,7 +122,20 @@ body.viewer.scorer #sync{display:inline!important}
 .sexsw a{border-radius:22px;padding:8px 14px;font:600 12px/1 var(--sans);color:var(--ink-2);text-decoration:none}
 .sexsw a.on{background:#FFFFFF;color:var(--red);box-shadow:0 1px 5px rgba(0,0,0,.16)}
 .fan-top>.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.tp-sex{flex-basis:100%}
+.tp-sex{margin-left:auto}
+.tp-id p.tp-sub{font:600 13px/1.3 var(--sans);letter-spacing:.06em}
+.tp-recwrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.tp-ppg{display:flex;gap:22px;font:600 12px/1 var(--sans);letter-spacing:.06em;color:var(--muted)}
+.tp-ppg b{font:800 16px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink-2);margin-left:4px;letter-spacing:0}
+.tp-tools{display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:0}
+.tp-jump{width:200px;max-width:100%}
+.tp-links{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#tp-pstats,#tp-tstats,#tp-roster{scroll-margin-top:90px}
+.tp-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 24px}
+.tp-p{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line-2);font:400 14px/1.3 var(--sans)}
+.tp-p b{min-width:28px;text-align:right;font:600 13px/1.3 var(--sans);color:var(--muted);font-variant-numeric:tabular-nums}
+.tp-p a{color:var(--ink-2);text-decoration:none}
+.tp-p a:hover{text-decoration:underline}
 .ms-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 .ms-top .ms-hd{margin:0}
 .ms-top .sexsw a{padding:6px 10px;font-size:11px}
@@ -5072,8 +5085,13 @@ function pageTeam(){
   const G = fanGames().filter(x => x.sch.A === n || x.sch.H === n || (!x.sch.A && x.x.teams.A.name === n) || (!x.sch.H && x.x.teams.H.name === n))
     .sort((a, b) => a.day.localeCompare(b.day));
   const r = recOf(records(G, 'state'), n), c = recOf(records(G, sc), n);
-  const where = s0 ? [s0.cls ? `Class ${s0.cls}` : '', `<a href="?standings=state&league=${encodeURIComponent(s0.lid)}">${esc(s0.league)}</a>`,
-    avDiv(n) ? `<a href="?standings=avctl">AVCTL Division ${avDiv(n)}</a>` : '', COUNTY.includes(n) ? '<a href="?standings=buco">Butler County</a>' : ''].filter(Boolean).join(' · ') : '';
+  // The football site's team header (Chuck, 2026-12-11): MASCOT | CLASS | LEAGUE, then Overall / Home / Away and points a game.
+  const sub = [schoolMascot(n), s0 && s0.cls ? `Class ${s0.cls}` : '', avDiv(n) ? `AVCTL-${avDiv(n)}` : s0 ? s0.league : ''].filter(Boolean).join(' | ').toUpperCase();
+  const ha = {hw:0, hl:0, aw:0, al:0, gp:0, pf:0, pa:0};
+  G.filter(x => x.final).forEach(x => {
+    const side = x.sch.A === n || x.x.teams.A.name === n ? 'A' : 'H', o = side === 'A' ? 'H' : 'A', us = x.st.score[side], them = x.st.score[o];
+    ha.gp++; ha.pf += us; ha.pa += them; if (us !== them) ha[(side === 'H' ? 'h' : 'a') + (us > them ? 'w' : 'l')]++;
+  });
   const rows = G.map(x => {
     const side = x.sch.A === n || x.x.teams.A.name === n ? 'A' : 'H', o = side === 'A' ? 'H' : 'A';
     const on = x.sch[o] || x.x.teams[o].name, us = x.st.score[side], them = x.st.score[o];
@@ -5081,11 +5099,35 @@ function pageTeam(){
     return `<tr><td>${new Date(x.day + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'})}</td>
       <td>${side === 'A' ? '@ ' : 'vs '}${x.sch[o] ? teamLink(x.sch[o], 22, sc) : esc(on)}</td><td>${res}</td><td><a class="fan-go" href="${gameHref(x.x)}">${x.final ? 'Box Score' : 'Gamecast'}</a></td></tr>`;
   }).join('');
-  const recs = `<div class="tp-recs"><div class="tp-rec"><b>${wl(r.w, r.l)}</b><span>Overall</span></div>${s0 ? `<div class="tp-rec"><b>${wl(c.cw, c.cl)}</b><span>${SCOPE[sc].recLabel}</span></div>` : ''}</div>`;
-  return `<section class="hcard tp-head"><div class="tp-id">${markFor(schoolTeam(n), 64)}<div><h1>${esc(n)}</h1>${where ? `<p>${where}</p>` : ''}</div></div>${recs}<div class="tp-sex">${sexSwitch()}</div></section>
-    ${teamPlayers(n)}<section class="hcard fan-sec"><h2>${seasonLabel(SEASON)} Schedule</h2>${rows ? `<div class="tbl-wrap"><table class="st"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<p class="fan-note">${fan.ready ? 'No games yet.' : 'Loading games…'}</p>`}</section>`;
+  const box = (v, l) => `<div class="tp-rec"><b>${v}</b><span>${l}</span></div>`;
+  const recs = `<div class="tp-recwrap"><div class="tp-recs">${box(wl(r.w, r.l), 'Overall')}${box(wl(ha.hw, ha.hl), 'Home')}${box(wl(ha.aw, ha.al), 'Away')}</div>
+    ${ha.gp ? `<div class="tp-ppg"><span>PPG <b>${(ha.pf / ha.gp).toFixed(1)}</b></span><span>PPA <b>${(ha.pa / ha.gp).toFixed(1)}</b></span></div>` : ''}</div>`;
+  const picker = `<select class="fan-sel tp-jump" id="tp-jump" aria-label="Team">${[...new Set([n, ...Object.keys(SCHOOLS)])].sort((a, b) => a.localeCompare(b))
+    .map(k => `<option value="${esc(k)}"${k === n ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
+  // The roster from the school's games this season: every number anyone has typed for them, the latest game's name winning.
+  const ros = {};
+  G.forEach(x => ['A', 'H'].forEach(sd => { if ((x.sch[sd] || x.x.teams[sd].name) !== n) return; Object.entries(x.x.teams[sd].roster || {}).forEach(([k, v]) => { if (/^\d+$/.test(k) && v) ros[k] = v; }); }));
+  const rlist = Object.keys(ros).sort((a, b) => a - b);
+  const {T: TL} = seasonLines(fanGames()), trow = TL.filter(t => t.school === n);
+  const tstats = trow.length ? `<section class="hcard fan-sec" id="tp-tstats"><h2>${seasonLabel(SEASON)} Team Stats</h2>${statsTable(trow, T_COLS, 'ppg', t => esc(t.school))}</section>` : '';
+  const players = teamPlayers(n);
+  const roster = rlist.length ? `<section class="hcard fan-sec" id="tp-roster"><h2>Roster</h2><div class="tp-roster">${rlist.map(k =>
+    `<div class="tp-p"><b>${esc(k)}</b><span><a href="${playerHref(ros[k], n)}">${esc(ros[k])}</a></span></div>`).join('')}</div></section>` : '';
+  const btns = [players ? '<button type="button" class="h-btn" data-tp-go="tp-pstats">Player stats</button>' : '', tstats ? '<button type="button" class="h-btn" data-tp-go="tp-tstats">Team stats</button>' : '',
+    roster ? '<button type="button" class="h-btn" data-tp-go="tp-roster">Roster</button>' : ''].join('');
+  return `<section class="hcard tp-head"><div class="tp-id">${markFor(schoolTeam(n), 72)}<div><h1>${esc(n)}</h1>${sub ? `<p class="tp-sub">${esc(sub)}</p>` : ''}</div></div>${recs}<div class="tp-tools">${picker}</div>
+    <div class="tp-links">${btns}<span class="tp-sex">${sexSwitch()}</span></div></section>
+    <section class="hcard fan-sec"><h2>${seasonLabel(SEASON)} Schedule</h2>${rows ? `<div class="tbl-wrap"><table class="st"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<p class="fan-note">${fan.ready ? 'No games yet.' : 'Loading games…'}</p>`}</section>${players}${tstats}${roster}`;
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-tp-go]'); if (!b) return;
+  const el = document.getElementById(b.dataset.tpGo); if (el) el.scrollIntoView({behavior:'smooth', block:'start'});
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'tp-jump') return;
+  location.href = `?team=${encodeURIComponent(e.target.value)}&in=${fan.scope}&g=${fan.sex === 'g' ? 'girls' : 'boys'}`;
+});
 /* ---------- home: the latest games and the quick links, the way the football site's front page has them ---------- */
 const HOME_BOARD_GAMES = 8;
 const HICON = {board:'<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 10h17M9.5 10v9"/>', stand:'<path d="M6 19V11M12 19V5M18 19v-6"/>',
@@ -5226,7 +5268,7 @@ function pagePlayer(){
 function teamPlayers(school){
   const {P} = seasonLines(fanGames()), rows = P.filter(p => p.school === school);
   if (!rows.length) return '';
-  return `<section class="hcard fan-sec"><h2>${seasonLabel(SEASON)} Stats</h2>${statsTable(rows, P_COLS.filter(c => !['stl', 'blk', 'tpm'].includes(c[0])), fan.sort || 'ppg',
+  return `<section class="hcard fan-sec" id="tp-pstats"><h2>${seasonLabel(SEASON)} Stats</h2>${statsTable(rows, P_COLS.filter(c => !['stl', 'blk', 'tpm'].includes(c[0])), fan.sort || 'ppg',
     p => `<a class="tm-name" href="${playerHref(p.name, p.school)}"><span>${esc(p.name)}</span></a>`)}</section>`;
 }
 function renderFan(){
