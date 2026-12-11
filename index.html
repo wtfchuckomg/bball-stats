@@ -428,7 +428,7 @@ input.st-clock{width:72px;text-align:center;border:1px solid var(--line);border-
   .st-line1{font-size:16px}
   .st-fouls{text-align:center}
   .st-fouls .bn-dot{display:none}
-  .st-fouls .bn{display:block;margin-top:3px;white-space:normal}
+  .st-fouls .bn{display:block;white-space:normal}
 }
 
 /* ---------- tabs ---------- */
@@ -1866,7 +1866,7 @@ function renderBoard(){
       <div class="st-logo">${teamMark(s, 64)}</div>
       <div class="st-id"><div class="st-name">${esc(fullName(T[s]))}</div><div class="st-rec">${esc(T[s].rec ? T[s].rec : s === 'A' ? 'Away' : 'Home')}</div></div>
       <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${has ? '<span class="st-poss" title="Has the ball"></span>' : ''}${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
-        ${st.final || shotsOnly(g) ? '' : `<div class="st-fouls ${b ? 'bonus' : ''}" title="Team fouls this ${ru.n === 2 ? 'half' : 'quarter'}">${st.fouls[s]} ${st.fouls[s] === 1 ? 'foul' : 'fouls'}${b ? `<span class="bn-dot"> · </span><span class="bn">${b}</span>` : ''}</div>
+        ${st.final || shotsOnly(g) ? '' : `<div class="st-fouls ${b ? 'bonus' : ''}" title="${st.fouls[s]} team ${st.fouls[s] === 1 ? 'foul' : 'fouls'} this ${ru.n === 2 ? 'half' : 'quarter'}">${b ? `<span class="bn">${b}</span>` : `${st.fouls[s]} ${st.fouls[s] === 1 ? 'foul' : 'fouls'}`}</div>
         <div class="st-tos" title="${st.tos[s].f} full and ${st.tos[s].s} thirty-second timeouts left">${dots(s)}</div>`}</div></div>`;
   };
   const per = st.final ? `Final${st.per > ru.n ? '/OT' : ''}` : perShort(st.per, ru);
@@ -2764,7 +2764,7 @@ function playTitle(e){
 function cardSituation(){
   const st = R.st, ru = R.ru, lp = lastPlay(), T = g.teams;
   const title = st.final ? 'Final' : perName(st.per, ru);
-  const bon = s => { const b = R.bonusOf(s); return `${st.fouls[s]} team ${st.fouls[s] === 1 ? 'foul' : 'fouls'}${b ? `, ${b}` : ''}`; };
+  const bon = s => { const b = R.bonusOf(s); return b ? b[0].toUpperCase() + b.slice(1) : `${st.fouls[s]} team ${st.fouls[s] === 1 ? 'foul' : 'fouls'}`; };   // in the bonus, just "Bonus" (Chuck, 2026-12-10)
   return `<section class="card">
     <div class="card-hd">${st.poss && !st.final ? teamMark(st.poss, 34) : ''}<div><h2 class="card-title">${title}</h2>${st.final ? '' : `<div class="card-sub">${st.poss ? `${esc(T[st.poss].name)} ball` : 'Ball in play'} · ${mmss(clockNow())} left</div>`}</div></div>
     ${st.final || shotsOnly(g) ? `<div class="cd-split"><div><div class="cd-lbl">${esc(T.A.name)}</div><div class="cd-val">${st.score.A}</div></div><i></i><div><div class="cd-lbl">${esc(T.H.name)}</div><div class="cd-val">${st.score.H}</div></div></div>`
