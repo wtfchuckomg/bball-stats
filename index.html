@@ -1596,7 +1596,7 @@ function parseQuick1(raw, st){
         // (Chuck, 2026-12-07). The opening tip and an overtime's tip still read as who won the tip.
         if (t === 'jump' && /jump/.test(tok) && st && st.arrow){
           if (cur && cur.t === 'held' && !subj) return;   // "tie up, jump ball"
-          const ev = push({t:'held', s:null, n:'team'}); if (subj){ ev.s = subj.s; subj = null; } return;
+          const ev = push({t:'held', s:null, n:'team'}); if (subj){ if (subj.n === 'team') ev.s = subj.s; else ev.by = subj; subj = null; } return;   // "w10 jump ball": #10 tied up
         }
         if (cur && cur.t === 'held' && !subj && t === 'jump') return;
         if (cur && cur.t === 'jump' && !subj && tok !== 'arrow') return;   // "wins the tip", "jump ball won by"
