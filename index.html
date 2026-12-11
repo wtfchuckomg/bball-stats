@@ -3057,7 +3057,7 @@ function boxTable(s, S = R.S){
   const sec = l => `<tr class="bx-sec"><td>${l}</td><td colspan="${shotsOnly(g) ? 4 : BOX_COLS.length}"></td></tr>`;
   const sch = ui.viewer && schoolOf(T[s].name), who = n => { const nm = rosterName(s, n); return nm && sch ? `<a class="pname" href="?player=${encodeURIComponent(nm)}&team=${encodeURIComponent(sch)}&in=state&g=${sexOf(g) === 'g' ? 'girls' : 'boys'}">${esc(nm)}</a>` : esc(nm || ''); };
   const so = shotsOnly(g), cols = so ? BOX_COLS.slice(0, 4) : BOX_COLS, cells = p => so ? boxRow(p).slice(0, 4) : boxRow(p);
-  const prow = p => `<tr class="${p.dq ? 'dq' : ''}"><td>${/^\d+$/.test(p.n) ? `<span class="pn">${esc(p.n)}</span>${who(p.n)}` : esc(p.n)}${p.dq ? `<span class="dqtag" title="${esc(p.dq)}">${p.dq === 'ejected' ? 'EJ' : 'FO'}</span>` : ''}</td>${cells(p).map((v, i) => `<td${i === 11 && p.pf >= 5 ? ' class="pf5"' : ''}>${v}</td>`).join('')}</tr>`;
+  const prow = p => `<tr class="${p.dq ? 'dq' : ''}"><td>${/^\d+$/.test(p.n) ? `<span class="pn">${esc(p.n)}</span>${who(p.n)}` : esc(p.n)}${p.dq === 'ejected' ? `<span class="dqtag" title="ejected">EJ</span>` : ''}</td>${cells(p).map((v, i) => `<td${i === 11 && p.pf >= 5 ? ' class="pf5"' : ''}>${v}</td>`).join('')}</tr>`;
   const body = five.length ? sec('Starters') + starters.map(prow).join('') + (reserves.length ? sec('Reserves') + reserves.map(prow).join('') : '') : rows.map(prow).join('');
   // team-only rebounds, turnovers and fouls (no player) show as a TEAM line
   const sum = k => rows.reduce((n, p) => n + p[k], 0);
