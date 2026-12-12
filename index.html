@@ -3170,21 +3170,8 @@ function barInk(c){
 // The visitors' stripes alternate their two colors: the one they wear in this game, then their other one.
 function stripe2(x){ const [c1, c2] = teamColors(x.teams.A, x), on = sideColor(x, 'A'); return on === c1 ? c2 : c1; }
 const cmpFill = (s, c) => s === 'A' ? `repeating-linear-gradient(135deg,${c} 0 3px,${stripe2(g)} 3px 6px)` : c;
-// Share of the game each team spent ahead: the clock between plays (typed times, the rest spread evenly), the score after each.
-function pctLed(){
-  if (R.box || !R.log.length) return null;
-  const ru = R.ru, reg = ru.per * 60, ot = ru.ot * 60, perSec = per => per > ru.n ? ot : reg;
-  const {est} = wpClock(g, R.log, perSec, R.st.final);
-  const at = (per, c) => per > ru.n ? ru.n * reg + (per - ru.n - 1) * ot + (ot - c) : (per - 1) * reg + (reg - c);
-  const led = {A:0, H:0}; let t0 = 0, m0 = 0;
-  const add = t => { if (t > t0){ if (m0 > 0) led.A += t - t0; else if (m0 < 0) led.H += t - t0; t0 = t; } };
-  R.log.forEach((e, i) => { add(at(e.per, est[i] == null ? perSec(e.per) : est[i])); m0 = e.A - e.H; });
-  if (R.st.final) add(at(R.st.per, 0));
-  return t0 ? {A:Math.round(led.A / t0 * 100), H:Math.round(led.H / t0 * 100)} : null;
-}
 function cmpRows(full){
   const S = R.S.team, X = R.X, T = g.teams, ink = {A:barInk(sideColor(g, 'A')), H:barInk(sideColor(g, 'H'))};
-  const pl = R.box || shotsOnly(g) ? null : pctLed();
   const rows = [
     ['Field Goal %', s => [S[s].fgm, S[s].fga]],
     ['Three Point %', s => [S[s].tpm, S[s].tpa]],
@@ -3199,13 +3186,12 @@ function cmpRows(full){
     ['Second-Chance Points', s => S[s].scp],
     ['Points in the Paint', s => S[s].pip],
     ['Fouls', s => S[s].pf],
-    ...(pl ? [['Percent Led', s => pl[s], s => `${pl[s]}%`]] : []),
     ['Largest Lead', s => X.lead[s]],
     ['Biggest Run', s => X.bigRun[s]]];
   const SH = ['Field Goal %', 'Three Point %', 'Free Throw %'];
   const box = shotsOnly(g) ? rows.filter(r => SH.includes(r[0]))
     : R.box ? rows.filter(r => !['Points off Turnovers', 'Second-Chance Points', 'Points in the Paint', 'Biggest Run', 'Largest Lead'].includes(r[0])) : rows;
-  const SHORT = [...SH, 'Turnovers', 'Rebounds', 'Percent Led', 'Largest Lead'];   // ESPN's order
+  const SHORT = [...SH, 'Turnovers', 'Rebounds', 'Largest Lead'];   // ESPN's order
   const keep = full ? box : box.filter(r => SHORT.includes(r[0])).sort((x, y) => SHORT.indexOf(x[0]) - SHORT.indexOf(y[0]));
   return keep.map(([label, v, show]) => {
     if (SH.includes(label)){
