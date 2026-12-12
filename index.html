@@ -2847,6 +2847,19 @@ function cardTrends(){
   if (R.box) return '';
   const T = g.teams, D = flowData(), rows = [];
   const now = R.st.final ? D.total : (D.pts.length ? D.pts[D.pts.length - 1].x : 0);
+  // Runs (Chuck, 2026-12-11): the stretch up to now in which a team most outscored the other, shown when it scored 8 or
+  // more and the other no more than 4 (and no more than a third of it): "10-0 run", "12-2 run".
+  const marks = [{x:0, A:0, H:0}];
+  R.log.forEach((e, k) => { const m = marks[marks.length - 1]; if (e.A != null && (e.A !== m.A || e.H !== m.H)) marks.push({x:D.pts[k].x, A:e.A, H:e.H}); });
+  const end = marks[marks.length - 1];
+  for (const s of ['A', 'H']){
+    const o = s === 'A' ? 'H' : 'A'; let best = null;
+    for (let j = marks.length - 2; j >= 0; j--){
+      const own = end[s] - marks[j][s], opp = end[o] - marks[j][o];
+      if (own >= 8 && opp <= 4 && opp * 3 <= own && (!best || own - opp > best.own - best.opp)) best = {own, opp, x:marks[j + 1].x};
+    }
+    if (best) rows.push([s, `${best.own}-${best.opp} run${clockUsed(g) && now - best.x >= 30 ? ` over ${mmss(now - best.x)}` : ''}`, true]);
+  }
   for (const s of ['A', 'H']){
     const fgs = R.log.filter(e => e.s === s && g.plays[e.i].t === 'shot').map(e => ({made:!!g.plays[e.i].made, x:D.pts[e.i].x}));
     if (!fgs.length) continue;
