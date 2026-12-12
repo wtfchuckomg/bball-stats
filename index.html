@@ -2986,7 +2986,7 @@ function scoringList(){
 /* ---------- play-by-play filters: quarters, play types and players, like ESPN's ---------- */
 const PLAY_TYPES = [['2m', '2PT FG Made'], ['2x', '2PT FG Missed'], ['3m', '3PT Made'], ['3x', '3PT Missed'], ['ftm', 'FT Made'], ['ftx', 'FT Missed'],
   ['reb', 'Rebounds'], ['ast', 'Assists'], ['stl', 'Steals'], ['blk', 'Blocks'], ['to', 'Turnovers'], ['foul', 'Fouls'], ['tmo', 'Timeouts']];
-const pbf = () => ui.pbf || (ui.pbf = {per:new Set(), type:new Set(), pl:new Set()});
+const pbf = () => ui.pbf || (ui.pbf = {per:new Set(), type:new Set(), tm:new Set(), pl:new Set()});
 // What a logged play counts as, and who was in it (team:number), for the filters.
 function playFacets(e){
   const p = g.plays[e.i] || {}, types = new Set(), who = new Set();
@@ -3009,12 +3009,13 @@ function playFacets(e){
   return {types, who};
 }
 function filteredLog(){
-  const f = pbf(), any = f.per.size || f.type.size || f.pl.size;
+  const f = pbf(), any = f.per.size || f.type.size || f.tm.size || f.pl.size;
   if (!any) return R.log;
   return R.log.filter(e => {
     if (f.per.size && !f.per.has(e.per)) return false;
     const {types, who} = playFacets(e);
     if (f.type.size && ![...f.type].some(t => types.has(t))) return false;
+    if (f.tm.size && !f.tm.has(e.s)) return false;   // a team's own plays (Chuck, 2026-12-11)
     if (f.pl.size && ![...f.pl].some(k => who.has(k))) return false;
     return true;
   });
@@ -3026,6 +3027,7 @@ function filterPills(){
   const pill = (kind, text, on) => `<button type="button" class="fpill ${on ? 'on' : ''}" data-filter="${kind}">${esc(text)}<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`;
   return `<div class="fpills">${pill('per', lbl(f.per, ru.n === 2 ? 'All Halves' : 'All Quarters', q => perName(q, ru), ru.n === 2 ? 'Halves' : 'Quarters'), f.per.size)}
     ${pill('type', lbl(f.type, 'All Play Types', t => (PLAY_TYPES.find(x => x[0] === t) || [])[1] || t, 'Play Types'), f.type.size)}
+    ${pill('tm', lbl(f.tm, 'All Teams', s => g.teams[s].name, 'Teams'), f.tm.size)}
     ${pill('pl', lbl(f.pl, 'All Players', plName, 'Players'), f.pl.size)}</div>`;
 }
 function dlgFilter(kind){
@@ -3035,13 +3037,14 @@ function dlgFilter(kind){
     title = ru.n === 2 ? 'Halves' : 'Quarters';
     rows = Array.from({length:Math.max(st.per, ru.n)}, (_, i) => [i + 1, perName(i + 1, ru) + (i + 1 > ru.n ? '' : ru.n === 2 ? '' : '')]).map(([v, l]) => [v, l.replace(' Qtr', ' Quarter')]);
   } else if (kind === 'type'){ title = 'Play Types'; rows = PLAY_TYPES; }
+  else if (kind === 'tm'){ title = 'Teams'; rows = [['A', g.teams.A.name], ['H', g.teams.H.name]]; }
   else {
     title = 'Players';
     // every player who has shown up in the log, grouped by team
     const seen = {A:new Set(), H:new Set()};
     R.log.forEach(e => playFacets(e).who.forEach(k => { const [s, n] = k.split(':'); seen[s].add(n); }));
     rows = [];
-    ['A', 'H'].forEach(s => { const list = [...seen[s]].sort((a, b) => a - b); if (list.length) rows.push(['__hd', g.teams[s].name]); list.forEach(n => rows.push([`${s}:${n}`, `${rosterName(s, n) ? rosterName(s, n) + ' ' : ''}#${n}`])); });
+    ['A', 'H'].filter(s => !f.tm.size || f.tm.has(s)).forEach(s => { const list = [...seen[s]].sort((a, b) => a - b); if (list.length) rows.push(['__hd', g.teams[s].name]); list.forEach(n => rows.push([`${s}:${n}`, `${rosterName(s, n) ? rosterName(s, n) + ' ' : ''}#${n}`])); });
   }
   const set = f[kind];
   return `<div class="flt-hd"><button type="button" class="linkbtn2" data-freset="${kind}">Reset</button><h2>${esc(title)}</h2><button type="button" class="linkbtn2" data-close>Done</button></div>
