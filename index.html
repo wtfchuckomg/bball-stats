@@ -332,6 +332,9 @@ table.st.stats tr.under td{font:600 11px/1 var(--sans);text-transform:uppercase;
 table.st.stand td,table.st.stand th{padding-top:9px;padding-bottom:9px}
 table.st.stand th.grp{text-align:center;border-bottom:0;color:var(--ink-2)}
 .tp-head{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px}
+.tp-band{flex:0 0 calc(100% + 40px);display:flex;height:6px;margin:-18px -20px 0;border-radius:10px 10px 0 0;overflow:hidden}
+.tp-band i{flex:1}
+.tp-band i.pale{box-shadow:inset 0 -1px 0 var(--line)}
 .tp-id{display:flex;align-items:center;gap:16px;margin-right:auto;min-width:0}
 .tp-id h1{margin:0;font:800 24px/1.1 var(--sans);letter-spacing:-.01em;color:var(--ink-2)}
 .tp-id p{margin:5px 0 0;font:400 14px/1.3 var(--sans);color:var(--muted)}
@@ -474,7 +477,7 @@ body.starting #sharebtn,body.starting .navtools [data-open="setup"],body.startin
 .linkbtn2:hover{text-decoration:underline}
 .inner{background:var(--card);border-radius:10px;box-shadow:var(--shadow-sm);padding:12px 14px}
 .tlogo{display:block;object-fit:contain;flex:none}
-.tmono{display:inline-grid;place-items:center;flex:none;border-radius:50%;background:var(--tc);color:#fff;
+.tmono{display:inline-grid;place-items:center;flex:none;border-radius:50%;background:var(--tc);color:var(--tc2,#fff);
   font-family:var(--cond);font-weight:800;letter-spacing:.02em;text-transform:uppercase;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 
 /* the situation card on the Gamecast: score, period, who has the ball, fouls; then the last play */
@@ -727,6 +730,7 @@ dialog.fallback[open]{display:block;position:fixed;top:50%;left:50%;transform:tr
 .teamset.k5{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 84px 54px 54px}
 .fld-key .inp{text-align:center;text-transform:lowercase}
 @media (max-width:560px){.teamset{grid-template-columns:minmax(0,1fr) 84px 54px}.teamset.k5{grid-template-columns:minmax(0,1fr) 72px 54px 54px}.teamset>.fld:first-child{grid-column:1/-1}}
+.clr2{display:flex;gap:6px}
 .teamset input[type=color]{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;padding:3px;background:var(--surface)}
 .grp{display:flex;flex-direction:column;gap:8px}
 .grp h3{margin:0;font:700 15px/1 var(--cond);text-transform:uppercase;color:var(--ink-2)}
@@ -1897,7 +1901,7 @@ function renderBoard(){
   const fullName = t => { const m = t.mascot || schoolMascot(t.name); return m && !String(t.name).toLowerCase().endsWith(m.toLowerCase()) ? `${t.name} ${m}` : t.name; };
   const side = s => {
     const has = !st.final && st.poss === s, b = R.bonusOf(s);
-    return `<div class="st-side ${s === 'H' ? 'home' : 'away'}${won && won !== s ? ' lose' : ''}" style="--tc:${esc(T[s].color)}">
+    return `<div class="st-side ${s === 'H' ? 'home' : 'away'}${won && won !== s ? ' lose' : ''}" style="--tc:${esc(sideColor(g, s))}">
       <div class="st-logo">${teamMark(s, 64)}</div>
       <div class="st-id"><div class="st-name">${esc(fullName(T[s]))}</div><div class="st-rec">${esc(headRec(s))}</div></div>
       <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${has ? '<span class="st-poss" title="Has the ball"></span>' : ''}${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
@@ -1955,7 +1959,7 @@ function padHtml(){
   const chips = s => {
     const nums = Object.keys(g.teams[s].roster || {}).filter(n => /^\d+$/.test(n)).sort((x, y) => +x - +y || x.length - y.length);   // 0 before 00
     const list = nums.length ? nums : [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 40, 41, 42, 43, 44, 45, 50, 52, 54, 55];
-    return `<div class="krow"><span class="kl" style="--tc:${esc(g.teams[s].color)}" title="${esc(g.teams[s].name)}">${esc(key[s])}</span>
+    return `<div class="krow"><span class="kl" style="--tc:${esc(sideColor(g, s))}" title="${esc(g.teams[s].name)}">${esc(key[s])}</span>
       ${list.map(n => `<button type="button" class="qkey" data-qkey="${esc(key[s])}${n}" title="${esc(rosterName(s, n) || '#' + n)}">${n}</button>`).join('')}</div>`;
   };
   const acts = [['2', 'made', '2'], ['miss2', 'miss', 'miss2'], ['3', 'made', '3'], ['miss3', 'miss', 'miss3'], ['ft', 'made', 'ft'], ['ftm', 'miss', 'ftm'],
@@ -2185,7 +2189,7 @@ function dlgSetup(isNew){
       <div class="fld"><label class="eyebrow" for="s-${s}-mascot">Mascot</label><input class="inp" id="s-${s}-mascot" value="${esc(src.teams[s].mascot || '')}" placeholder="e.g. Bulldogs"></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-abbr">Short</label><input class="inp" id="s-${s}-abbr" maxlength="5" value="${esc(src.teams[s].abbr)}" placeholder="${s === 'A' ? 'VIS' : 'HOME'}"></div>
       <div class="fld fld-key"><label class="eyebrow" for="s-${s}-key">Letters</label><input class="inp" id="s-${s}-key" maxlength="3" autocomplete="off" autocapitalize="off" value="${esc(src.teams[s].key || '')}" placeholder="${esc(isNew ? '' : teamKeys(src.teams.A, src.teams.H)[s])}"></div>
-      <div class="fld"><label class="eyebrow" for="s-${s}-color">Color</label><input type="color" id="s-${s}-color" value="${esc(src.teams[s].color)}"></div></div>
+      <div class="fld"><label class="eyebrow" for="s-${s}-color">Colors</label><div class="clr2"><input type="color" id="s-${s}-color" value="${esc(teamColors(src.teams[s])[0])}"><input type="color" id="s-${s}-color2" aria-label="Second color" value="${esc(teamColors(src.teams[s])[1])}"></div></div></div>
       <div class="row"><div class="fld"><label class="eyebrow" for="s-${s}-rec">Record, optional</label><input class="inp" id="s-${s}-rec" maxlength="9" autocomplete="off" value="${esc(src.teams[s].rec || '')}" placeholder="5-2"></div></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-roster">Roster, optional · one player per line, number then name</label>
       <textarea class="inp" id="s-${s}-roster" rows="4" placeholder="3 Cole Brandt&#10;12 Mason Ortiz">${esc(rosterToText(src.teams[s].roster))}</textarea><div class="hint" id="s-${s}-lib"></div></div>
@@ -2212,7 +2216,7 @@ function saveSetup(isNew){
   const v = id => $('#' + id).value.trim();
   const team = (s, def) => {
     const name = v(`s-${s}-name`) || def;
-    return {name, mascot:v(`s-${s}-mascot`), abbr:(v(`s-${s}-abbr`) || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$(`#s-${s}-color`).value, key:keyOk(v(`s-${s}-key`).toLowerCase()) ? v(`s-${s}-key`).toLowerCase() : '', roster:parseRosterText($(`#s-${s}-roster`).value), rec:v(`s-${s}-rec`).slice(0, 9),
+    return {name, mascot:v(`s-${s}-mascot`), abbr:(v(`s-${s}-abbr`) || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$(`#s-${s}-color`).value, color2:$(`#s-${s}-color2`).value, key:keyOk(v(`s-${s}-key`).toLowerCase()) ? v(`s-${s}-key`).toLowerCase() : '', roster:parseRosterText($(`#s-${s}-roster`).value), rec:v(`s-${s}-rec`).slice(0, 9),
       starters:[...new Set((v(`s-${s}-starters`).match(/\d+/g) || []).map(n => n === '00' ? n : String(+n)))]};
   };
   const fmtBtn = $('#s-fmt [aria-pressed="true"]'), fmt = fmtBtn ? fmtBtn.dataset.fmt : 'q';
@@ -2248,7 +2252,7 @@ function dlgBox(x){
       <div class="fld"><label class="eyebrow" for="s-${s}-name">School</label><input class="inp" id="s-${s}-name" list="teamlib" autocomplete="off" value="${esc(src.teams[s].name)}" placeholder="${s === 'A' ? 'Visiting school' : 'Home school'}"></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-mascot">Mascot</label><input class="inp" id="s-${s}-mascot" value="${esc(src.teams[s].mascot || '')}"></div>
       <div class="fld"><label class="eyebrow" for="s-${s}-abbr">Short</label><input class="inp" id="s-${s}-abbr" maxlength="5" value="${esc(src.teams[s].abbr)}"></div>
-      <div class="fld"><label class="eyebrow" for="s-${s}-color">Color</label><input type="color" id="s-${s}-color" value="${esc(src.teams[s].color)}"></div></div>
+      <div class="fld"><label class="eyebrow" for="s-${s}-color">Colors</label><div class="clr2"><input type="color" id="s-${s}-color" value="${esc(teamColors(src.teams[s])[0])}"><input type="color" id="s-${s}-color2" aria-label="Second color" value="${esc(teamColors(src.teams[s])[1])}"></div></div></div>
       <textarea id="s-${s}-roster" hidden></textarea><div id="s-${s}-lib" hidden></div>
       <div class="fld"><span class="eyebrow">Score by ${per === 2 ? 'half' : 'quarter'} · OT</span><div class="lsin">${Array.from({length:per + 1}, (_, i) => `<input class="inp num" id="bx-${s}-${i}" inputmode="numeric" placeholder="${i < per ? i + 1 : 'OT'}" value="${L[s][i] != null && (i < per || L[s][i]) ? L[s][i] : ''}">`).join('')}</div></div>
       <div class="fld"><label class="eyebrow" for="bx-${s}-pl">Players, one per line</label>
@@ -2303,7 +2307,7 @@ function saveBox(id){
   if (signedOutLock()) return lockedToast();
   const v = x => { const el = $('#' + x); return el ? el.value.trim() : ''; };
   const team = (s, def) => { const name = v(`s-${s}-name`) || def;
-    return {name, mascot:v(`s-${s}-mascot`), abbr:(v(`s-${s}-abbr`) || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$(`#s-${s}-color`).value, roster:{}}; };
+    return {name, mascot:v(`s-${s}-mascot`), abbr:(v(`s-${s}-abbr`) || name.replace(/[^A-Za-z]/g, '').slice(0, 4)).toUpperCase(), color:$(`#s-${s}-color`).value, color2:$(`#s-${s}-color2`).value, roster:{}}; };
   const fmtBtn = $('#s-fmt [aria-pressed="true"]'), fmt = fmtBtn ? fmtBtn.dataset.fmt : 'q', per = FORMATS[fmt].n;
   const teams = {A:team('A', 'Visitors'), H:team('H', 'Home')}, box = {lines:{}, pl:{}, team:{}, text:{}};
   ['A', 'H'].forEach(s => {
@@ -2833,7 +2837,7 @@ function cardOffense(){
       ['Last Lead', f.lastLead ? `${own(s, f.lastLead)} @ ${atTxt(f.lastLead.per, f.lastLead.clk)}` : '- @ -'],
       ['Largest Lead', f.bigLead ? `${f.bigLead.m} @ ${atTxt(f.bigLead.e.per, f.bigLead.e.clk)} (${own(s, f.bigLead.e)})` : '0 @ - (-)'],
       ['Largest Run', `${R.X.bigRun[s]}-0`]];
-    return `<section class="card ob" style="--tc:${esc(T[s].color)}"><div class="ob-hd">${teamMark(s, 34)}<h2>${esc(ab(s))} Offense</h2></div>
+    return `<section class="card ob" style="--tc:${esc(sideColor(g, s))}"><div class="ob-hd">${teamMark(s, 34)}<h2>${esc(ab(s))} Offense</h2></div>
       <div class="ob-rows">${rows.map(([k, v]) => `<div class="ob-row"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></section>`;
   };
   return `<div class="ob2">${box('A')}${box('H')}</div>`;
@@ -2857,7 +2861,7 @@ function cardTrends(){
   }
   if (!rows.length) return '';
   return `<section class="card tr"><div class="card-hd"><h2 class="card-title">Current Trends</h2></div>
-    <div class="tr-rows">${rows.map(([s, txt, hot]) => `<div class="tr-row ${hot ? 'hot' : ''}" style="--tc:${esc(T[s].color)}">${teamMark(s, 30)}<span>${esc(txt)}</span></div>`).join('')}</div></section>`;
+    <div class="tr-rows">${rows.map(([s, txt, hot]) => `<div class="tr-row ${hot ? 'hot' : ''}" style="--tc:${esc(sideColor(g, s))}">${teamMark(s, 30)}<span>${esc(txt)}</span></div>`).join('')}</div></section>`;
 }
 function cardLinescore(){
   const st = R.st, T = g.teams, ru = R.ru;
@@ -2889,7 +2893,7 @@ function flowData(){
 function cardFlow(){
   const T = g.teams, st = R.st;
   if (!R.scoring.length) return '';
-  const leg = s => `<span class="gf-leg ${s === 'A' ? 'dash' : ''}" style="--tc:${esc(T[s].color)}"></span>`;
+  const leg = s => `<span class="gf-leg ${s === 'A' ? 'dash' : ''}" style="--tc:${esc(sideColor(g, s))}"></span>`;
   return `<section class="card gf" id="gf"><div class="card-hd"><h2 class="card-title">Game Flow</h2></div>
     <div class="gf-hd"><div class="gf-team">${teamMark('A', 40)}<div><b class="gf-sc">${st.score.A}</b><div class="gf-ab">${leg('A')}${esc(ab('A'))}</div></div></div>
       <div class="gf-team home"><div><b class="gf-sc">${st.score.H}</b><div class="gf-ab">${esc(ab('H'))}${leg('H')}</div></div>${teamMark('H', 40)}</div></div>
@@ -2924,10 +2928,10 @@ function drawFlow(){
   const sc = D.scoring.find(s => s.i === gf.i), cx = X(sc.x);
   box.innerHTML = `<svg class="gf-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Game flow: each team's score through the game">
     ${grid.join('')}${pers.join('')}
-    <path d="${step('A')}" class="gf-line dash" style="stroke:${esc(T.A.color)}"/>
-    <path d="${step('H')}" class="gf-line" style="stroke:${esc(T.H.color)}"/>
+    <path d="${step('A')}" class="gf-line dash" style="stroke:${esc(sideColor(g, 'A'))}"/>
+    <path d="${step('H')}" class="gf-line" style="stroke:${esc(sideColor(g, 'H'))}"/>
     <g id="gf-cur"><line x1="${cx}" x2="${cx}" y1="${Tp}" y2="${Tp + ih}" class="gf-cursor"/>
-      <circle cx="${cx}" cy="${Y(sc.A)}" r="5" style="fill:${esc(T.A.color)}"/><circle cx="${cx}" cy="${Y(sc.H)}" r="5" style="fill:${esc(T.H.color)}"/></g></svg>`;
+      <circle cx="${cx}" cy="${Y(sc.A)}" r="5" style="fill:${esc(sideColor(g, 'A'))}"/><circle cx="${cx}" cy="${Y(sc.H)}" r="5" style="fill:${esc(sideColor(g, 'H'))}"/></g></svg>`;
   gf.w = W; gf.D = D; gf.X = X; gf.Y = Y;
   flowDetail(sc);
 }
@@ -2948,7 +2952,7 @@ function flowPoint(ev){
   gf.i = best.i;
   const cx = gf.X(best.x), cur = svg.querySelector('#gf-cur');
   cur.innerHTML = `<line x1="${cx}" x2="${cx}" y1="${cur.firstElementChild.getAttribute('y1')}" y2="${cur.firstElementChild.getAttribute('y2')}" class="gf-cursor"/>
-    <circle cx="${cx}" cy="${gf.Y(best.A)}" r="5" style="fill:${esc(g.teams.A.color)}"/><circle cx="${cx}" cy="${gf.Y(best.H)}" r="5" style="fill:${esc(g.teams.H.color)}"/>`;
+    <circle cx="${cx}" cy="${gf.Y(best.A)}" r="5" style="fill:${esc(sideColor(g, 'A'))}"/><circle cx="${cx}" cy="${gf.Y(best.H)}" r="5" style="fill:${esc(sideColor(g, 'H'))}"/>`;
   flowDetail(best);
 }
 document.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') flowPoint(e); });
@@ -3161,7 +3165,7 @@ function pctLed(){
   return t0 ? {A:Math.round(led.A / t0 * 100), H:Math.round(led.H / t0 * 100)} : null;
 }
 function cmpRows(full){
-  const S = R.S.team, X = R.X, T = g.teams, ink = {A:barInk(T.A.color), H:barInk(T.H.color)};
+  const S = R.S.team, X = R.X, T = g.teams, ink = {A:barInk(sideColor(g, 'A')), H:barInk(sideColor(g, 'H'))};
   const pl = R.box || shotsOnly(g) ? null : pctLed();
   const rows = [
     ['Field Goal %', s => [S[s].fgm, S[s].fga]],
@@ -3199,7 +3203,7 @@ function cmpRows(full){
   }).join('');
 }
 function cardCmp(full){
-  const T = g.teams, key = s => `<i class="cmp-key" style="background:${cmpFill(s, barInk(T[s].color))}"></i>`;
+  const T = g.teams, key = s => `<i class="cmp-key" style="background:${cmpFill(s, barInk(sideColor(g, s)))}"></i>`;
   return `<section class="card"><div class="card-hd"><h2 class="card-title">Team Stats</h2></div>
     <div class="cmp-teams"><span>${teamMark('A', 40)}${key('A')}${esc(ab('A'))}</span><span>${esc(ab('H'))}${key('H')}${teamMark('H', 40)}</span></div>
     ${cmpRows(full)}${full ? '' : '<div class="card-ft"><button class="linkbtn2" data-tab="team">Full Team Stats</button></div>'}</section>`;
@@ -3264,7 +3268,7 @@ function cardWinProb(){
   const X = v => (v / maxX) * W, Y = wa => top + (1 - wa) * H;
   const line = pts.map((p, k) => `${k ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.wa).toFixed(1)}`).join('');
   const area = `${line}L${X(last.x).toFixed(1)},${mid}L0,${mid}Z`;
-  const colA = T.A.color || '#4A4B4D', colH = T.H.color || '#3772DF';
+  const colA = sideColor(g, 'A'), colH = sideColor(g, 'H');
   const qx = Array.from({length:ru.n - 1}, (_, k) => X((k + 1) / ru.n));
   const pct = wa => `${(wa * 100).toFixed(1)}%`;
   const row = (s, wa) => `<div class="wp-team">${teamMark(s, 30)}<span class="wp-ab">${esc(T[s].abbr || T[s].name)}</span><b class="wp-pct" id="wp-${s}">${pct(wa)}</b></div>`;
@@ -4067,7 +4071,7 @@ function teamRowsFor(sex){
 }
 function teamRow(r, sex){
   const t = r.saved, k = t ? libKey(t.name, sex) : '', n = t ? Object.keys(t.roster || {}).length : 0;
-  const mark = markFor(Object.assign(schoolTeam(r.name), t ? {abbr:t.abbr || undefined, color:t.color} : {}), 28).replace('<img ', '<img loading="lazy" ');
+  const mark = markFor(Object.assign(schoolTeam(r.name), t ? {abbr:t.abbr || undefined, ...(schoolColors(r.name) ? {} : {color:t.color})} : {}), 28).replace('<img ', '<img loading="lazy" ');
   const lt = (t && t.key) || schoolLetters(r.name), mas = (t && t.mascot) || schoolMascot(r.name);
   const meta = [mas, r.s0.cls, r.s0.city, t ? plural2(n, 'player') : ''].filter(Boolean).map(esc).join(' · ');
   const q = logoSlug([r.name, t && t.name, r.s0.city, r.s0.league].filter(Boolean).join(' '));
@@ -4146,10 +4150,12 @@ document.addEventListener('input', e => {
   const mas = $(`#s-${s}-mascot`), keyIn = $(`#s-${s}-key`), oth = $(`#s-${s === 'A' ? 'H' : 'A'}-key`);
   const lt = (t && t.key) || schoolLetters(el.value);
   if (keyIn) keyIn.value = lt && !(oth && oth.value.trim().toLowerCase() === lt) ? lt : '';
+  const sc = schoolColors(el.value), c1 = $(`#s-${s}-color`), c2 = $(`#s-${s}-color2`);
+  if (sc && c1 && c2){ c1.value = sc[0]; c2.value = sc[1]; }
   if (!t){ if (mas) mas.value = schoolMascot(el.value); if (hint) hint.textContent = ''; return; }
   $(`#s-${s}-mascot`).value = t.mascot || schoolMascot(el.value);
   $(`#s-${s}-abbr`).value = t.abbr || '';
-  $(`#s-${s}-color`).value = t.color || '#1F4E9C';
+  if (!sc){ $(`#s-${s}-color`).value = t.color || '#1F4E9C'; if (t.color2 && c2) c2.value = t.color2; }
   const box = $(`#s-${s}-roster`), n = Object.keys(t.roster || {}).length;
   if (!n) hint.textContent = 'Filled from your saved teams.';
   else if (!box.value.trim()){ box.value = rosterToText(t.roster); hint.textContent = `Filled from your saved teams: ${plural2(n, 'player')}.`; }
@@ -4198,13 +4204,15 @@ function logoMiss(img){
   if (rest.length){ img.dataset.alts = rest.slice(1).join('|'); img.src = rest[0]; }
   else { img.nextElementSibling.hidden = false; img.remove(); }
 }
-function teamMark(s, size){ return markFor(collegeMark(g, g.teams[s]), size); }
+function teamMark(s, size){ return markFor(collegeMark(g, {...g.teams[s], color:sideColor(g, s), color2:teamColors(g.teams[s], g)[1]}), size); }
 const collegeMark = (x, t) => x && rulesOf(x).college ? {...t, logo:'-'} : t;
 function markFor(t, size){
   const [url, ...alts] = logoUrls(t);
   const txt = String(t.abbr || t.name || '?').slice(0, size >= 40 ? 4 : 3);
   const fs = Math.max(8, Math.round(size * (txt.length > 3 ? .28 : .36)));
-  const mono = hide => `<span class="tmono" aria-hidden="true"${hide ? ' hidden' : ''} style="--tc:${esc(t.color)};width:${size}px;height:${size}px;font-size:${fs}px">${esc(txt)}</span>`;
+  // the monogram: the first color, lettered in the second when the two stand apart
+  const c2 = t.color2 && colorGap(t.color2, t.color) >= 35 ? t.color2 : '#FFFFFF';
+  const mono = hide => `<span class="tmono" aria-hidden="true"${hide ? ' hidden' : ''} style="--tc:${esc(t.color)};--tc2:${esc(c2)};width:${size}px;height:${size}px;font-size:${fs}px">${esc(txt)}</span>`;
   if (!url) return mono(false);
   return `<img class="tlogo" src="${esc(url)}" data-alts="${esc(alts.join('|'))}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px"`
     + ` onerror="logoMiss(this)">${mono(true)}`;
@@ -4685,11 +4693,40 @@ const schoolOf = name => {
   const k = logoSlug(String(name || '').replace(/\s*\((g|b|gb|bb|girls?|boys?|w|m)\)\s*$/i, '').replace(/\s+(girls?|boys?|lady \w+)$/i, '').replace(/\s+(high school|hs)$/i, ''));
   return SCHOOL_KEY[k] || null;
 };
+/* Every school's two colors, read off its logo (Chuck, 2026-12-11): the logo's biggest color, then the next color of a
+   different hue, else its black, else white. Schools without a logo have none. A Kansas school always wears these, over a
+   color typed in Setup; any other team keeps the colors its scorer picked. */
+const SCHOOL_COLORS = {"Abilene":["#DE7014","#FFFFFF"],"Altoona-Midway":["#F7A826","#090914"],"Andale":["#EFB02A","#FFFFFF"],"Anderson County":["#4E0816","#C7CACC"],"Andover":["#0707AF","#C0133D"],"Andover Central":["#957017","#211D20"],"Argonia":["#832B1C","#361A07"],"Arkansas City":["#4C3B54","#E3BD22"],"Ashland":["#3D3373","#151315"],"Atchison":["#BE1E2E","#FAD405"],"Atchison County":["#8F411B","#080706"],"Attica":["#AE9844","#020101"],"Augusta":["#D9241B","#000000"],"Axtell":["#060186","#F70103"],"Baldwin":["#4C2E63","#0A080B"],"Basehor-Linwood":["#F8B327","#4A694C"],"Baxter Springs":["#CF0101","#212121"],"Belle Plaine":["#633411","#FFFFFF"],"Beloit":["#EA5F21","#271F20"],"Bennington":["#4E1C20","#030202"],"Berean":["#20266D","#FFFFFF"],"Bishop Carroll":["#0E4633","#9B8A39"],"Bishop Miege":["#05436A","#FFFFFF"],"Bishop Seabury":["#022337","#FFFFFF"],"Bishop Ward":["#CA292E","#040203"],"Blue Valley":["#ECAE1A","#29221E"],"Blue Valley North":["#061F49","#FFFFFF"],"Blue Valley Northwest":["#53138F","#FFFFFF"],"Blue Valley Southwest":["#246E3B","#221E1F"],"Blue Valley West":["#970B22","#090505"],"Bluestem":["#003398","#FDCB00"],"Bonner Springs":["#E65627","#FFFFFF"],"Brewster":["#BB0B0B","#0146BA"],"Bucklin":["#C02A30","#0D0D0D"],"Buhler":["#510327","#BEBEC0"],"Burlingame":["#4F1283","#06020A"],"Burlington":["#020101","#999999"],"Burrton":["#A88646","#060605"],"Cair Paravel":["#B40135","#583F70"],"Caldwell":["#0101FD","#9A9999"],"Campus":["#010101","#FFFFFF"],"Caney Valley":["#F40005","#272843"],"Canton-Galva":["#271189","#C23928"],"Cedar Vale":["#F5F62A","#000001"],"Central Burden":["#FC0000","#38B2E2"],"Central Heights":["#EBBA00","#60826D"],"Central Plains":["#1D4622","#5C6F69"],"Centralia":["#E77920","#FFFFFF"],"Centre":["#05468A","#010101"],"Chanute":["#013465","#FFFFFF"],"Chaparral":["#1A469B","#BFB160"],"Chapman":["#016601","#010201"],"Chase":["#010101","#FFFFFF"],"Chase County":["#9C0000","#050505"],"Cheney":["#EE0702","#0231B2"],"Cherryvale":["#0D468D","#BACADE"],"Chetopa":["#217605","#EAE939"],"Cheylin":["#060606","#858585"],"Cimarron":["#03134D","#FFFFFF"],"Circle":["#313296","#FACC02"],"Clay Center":["#F47934","#030506"],"Clearwater":["#588CD3","#FFFFFF"],"Clifton-Clyde":["#FE0001","#FFFFFF"],"Colby":["#FD4809","#FFFFFF"],"Colony-Crest":["#E51C23","#98C5D8"],"Columbus":["#D01636","#FCC427"],"Concordia":["#F80101","#000000"],"Conway Springs":["#E22C3A","#DEBA11"],"Council Grove":["#1E3360","#C9C59C"],"Cunningham":["#ED0A0C","#989088"],"De Soto":["#06492B","#A9B0B1"],"Decatur":["#EC1B3B","#FFFFFF"],"Deerfield":["#FD0000","#FFFFFF"],"Derby":["#087938","#000000"],"Dexter":["#F5F62A","#000001"],"Dighton":["#ED6822","#080705"],"Dodge City":["#A40606","#FFFFFF"],"Doniphan West":["#14244A","#D0622B"],"Douglass":["#7B2985","#211821"],"Eisenhower":["#9ADCFE","#252123"],"El Dorado":["#D22025","#292929"],"Elk Valley":["#FB5C07","#010001"],"Elkhart":["#EE6B25","#020101"],"Ell-Saline":["#D22A2B","#040101"],"Ellinwood":["#2D3090","#792863"],"Ellis":["#DC4300","#FFFFFF"],"Ellsworth":["#B3060B","#211415"],"Elyria Christian":["#062751","#C0C4CA"],"Emporia":["#ED151E","#000000"],"Erie":["#EC1B3B","#FFFFFF"],"Eudora":["#A31E22","#F6EB21"],"Eureka":["#9C0C38","#105F94"],"Fairfield":["#A71E24","#030706"],"Field Kindley":["#FBCD08","#2D1A47"],"Flinthills":["#010101","#676767"],"Fort Scott":["#B7082D","#010000"],"Frankfort":["#FD0000","#000000"],"Fredonia":["#D59D45","#1C1919"],"Frontenac":["#010101","#FFFFFF"],"Galena":["#201B1C","#939497"],"Garden City":["#452510","#AEA097"],"Garden Plain":["#1F1F1F","#51514C"],"Gardner Edgerton":["#1B49A5","#FFFFFF"],"Girard":["#FACE29","#372B2C"],"Goddard":["#05478B","#FFFFFF"],"Goessel":["#0303FB","#020204"],"Golden Plains":["#440C0C","#010101"],"Goodland":["#FEC524","#020110"],"Great Bend":["#B1142E","#030001"],"Greeley County":["#6F5253","#030101"],"Halstead":["#121D92","#FFFFFF"],"Hanover":["#1F196A","#AFADC9"],"Harmon":["#542860","#271E25"],"Hartford":["#0F2B5E","#A8BBC8"],"Haven":["#FECC00","#020201"],"Hayden":["#82744D","#0A2637"],"Hays":["#FAC32C","#48031C"],"Herington":["#A54820","#353233"],"Hesston":["#CB142C","#302325"],"Hiawatha":["#2045A1","#CA0100"],"Highland Park":["#025E48","#AA0217"],"Hill City":["#EB0000","#050000"],"Hillsboro":["#650806","#FEC61E"],"Hodgeman County":["#CD0303","#030303"],"Hoisington":["#FD0324","#BDB567"],"Holcomb":["#DC4E03","#1D1C1A"],"Holton":["#0844C2","#05060B"],"Horton":["#031863","#36384B"],"Hoxie":["#F20202","#020101"],"Hugoton":["#14316B","#772038"],"Humboldt":["#F46600","#FFFFFF"],"Hutch Central Christian":["#499927","#1F4D8E"],"Hutch Trinity":["#D8241B","#FFFFFF"],"Hutchinson":["#0F6AB3","#F7B82F"],"Independence":["#FA5001","#07050F"],"Ingalls":["#070607","#AD9EAD"],"Inman":["#FD2400","#0D0A09"],"Iola":["#074082","#FBED19"],"Jackson Heights":["#23391E","#D2BC8F"],"Jayhawk-Linn":["#B01C23","#F5C407"],"Jefferson County North":["#17591A","#050805"],"Jefferson West":["#E3201B","#2C2A25"],"Junction City":["#00589D","#1F1C1D"],"KC Sumner":["#25388D","#B5B8BE"],"Kansas City Christian":["#01244A","#A9ACA6"],"Kansas School for the Deaf":["#024A97","#FFFFFF"],"Kapaun Mt Carmel":["#2D689D","#FFFFFF"],"Kingman":["#232021","#FFFFFF"],"Kinsley":["#FB0606","#FFFFFF"],"Kiowa County":["#EB6C39","#2B1D1B"],"La Crosse":["#9C7B06","#191815"],"Labette County":["#D01436","#FDC124"],"Lakeside":["#030303","#BBBBBB"],"Lakin":["#FACE32","#491C6E"],"Lansing":["#7F1212","#020000"],"Larned":["#EE5923","#000010"],"Lawrence":["#FECD07","#971A1D"],"Lawrence Free State":["#044721","#E6BF36"],"Leavenworth":["#0269B1","#010101"],"Lebo":["#C61130","#0A0304"],"Liberal":["#7E100F","#070505"],"Lincoln":["#0615FB","#FFFFFF"],"Linn":["#231F20","#7B7879"],"Little River":["#FE2324","#040402"],"Logan":["#D01A2E","#231E1F"],"Louisburg":["#542E82","#FFFFFF"],"Lyndon":["#C98144","#23201D"],"Lyons":["#21436A","#031930"],"Macksville":["#B2142F","#000100"],"Madison":["#C7A96C","#090808"],"Maize":["#CC0005","#090001"],"Maize South":["#B49E40","#050402"],"Manhattan":["#23418A","#FFFFFF"],"Marais des Cygnes Valley":["#D63F1C","#051464"],"Maranatha":["#CA9727","#025E2F"],"Marion":["#120085","#A80001"],"Marmaton Valley":["#F16423","#090809"],"Marysville":["#2F0101","#C4C6CE"],"Maur Hill-Mount":["#CDB33A","#000000"],"McLouth":["#DAD16F","#070706"],"McPherson":["#6B0404","#010101"],"Meade":["#4F2D84","#B6B6B7"],"Medicine Lodge":["#46116D","#E0BE1F"],"Mill Valley":["#F0B311","#010000"],"Minneapolis":["#021C4F","#D21336"],"Minneola":["#A41BDC","#060207"],"Mission Valley":["#FDCB32","#43181A"],"Moscow":["#F9E64C","#040303"],"Moundridge":["#F0070A","#010000"],"Mulvane":["#272325","#7B797A"],"Natoma":["#F39126","#0B0707"],"Nemaha Central":["#322157","#2575AC"],"Neodesha":["#1905D3","#242426"],"Ness City":["#031C3F","#C1B04F"],"Newton":["#FED404","#0D0C0A"],"Nickerson":["#FEC901","#171E43"],"Northeast-Arma":["#AC2A2B","#E7C4C4"],"Northern Heights":["#2E2526","#929191"],"Northern Valley":["#0E9548","#000000"],"Norton":["#0304DE","#131622"],"Norwich":["#E2322B","#080505"],"Oakley":["#8F4E0B","#0B0505"],"Olathe East":["#EB592F","#001F4D"],"Olathe Heritage Christian":["#561C1A","#FFFFFF"],"Olathe North":["#1B4165","#D1B850"],"Olathe Northwest":["#0B5FA3","#010408"],"Olathe South":["#22327C","#FCD306"],"Olathe West":["#113057","#909192"],"Olpe":["#0E5B09","#000000"],"Onaga":["#F95710","#020202"],"Osage City":["#912528","#FFFFFF"],"Osawatomie":["#DB2532","#000008"],"Osborne":["#F3C300","#8A2A33"],"Oskaloosa":["#8A735A","#000000"],"Oswego":["#D8232A","#1B1917"],"Otis-Bison":["#F46500","#FFFFFF"],"Ottawa":["#FF1622","#FFFFFF"],"Oxford":["#C2242D","#2A1E22"],"Paola":["#030202","#7D7F82"],"Parsons":["#FDEB00","#0E2BDA"],"Pawnee Heights":["#0926B3","#C9030D"],"Peabody-Burns":["#1604D6","#010106"],"Perry-Lecompton":["#27387F","#FFFFFF"],"Phillipsburg":["#B9B21D","#070833"],"Pike Valley":["#003AA8","#CDCF7E"],"Piper":["#522792","#EBD6A1"],"Pittsburg":["#534665","#9C8E7F"],"Plainville":["#C6002F","#FDD14E"],"Pleasant Ridge":["#010063","#FBCA03"],"Pleasanton":["#025DFB","#000104"],"Prairie View":["#225027","#010101"],"Pratt":["#CEA72E","#233922"],"Pretty Prairie":["#598FB3","#030404"],"Quinter":["#753133","#0C0606"],"Rawlins County":["#AB4750","#272221"],"Remington":["#012244","#A8A9A9"],"Republic County":["#0251BB","#EB0407"],"Riley County":["#1378CB","#FFFFFF"],"Riverside":["#B6E2F8","#020203"],"Riverton":["#CBCB66","#013267"],"Rock Creek":["#030303","#C8C6C7"],"Rock Hills":["#960110","#39291B"],"Rolla":["#00A550","#211D1F"],"Rose Hill":["#D72727","#020101"],"Rossville":["#261E20","#FFFFFF"],"Royal Valley":["#683395","#FFFFFF"],"Russell":["#CE0101","#FFFFFF"],"Sabetha":["#001B4D","#00000F"],"Sacred Heart":["#041865","#C1CAD9"],"Salina Central":["#610405","#362626"],"Salina South":["#FBB51A","#164834"],"Santa Fe Trail":["#FCEA01","#05387A"],"Satanta":["#103523","#7C8C7B"],"Schlagle":["#0950A3","#ACC2DE"],"Scott City":["#6699FA","#020261"],"Seaman":["#7D4B1D","#010102"],"Sedan":["#07039A","#FFFFFF"],"Sedgwick":["#C61107","#0A0303"],"Shawnee Heights":["#FF0202","#2F77D3"],"Shawnee Mission East":["#070708","#A0ACB5"],"Shawnee Mission North":["#DC2129","#040202"],"Shawnee Mission Northwest":["#EE6A2E","#030302"],"Shawnee Mission South":["#364A2D","#C4C19E"],"Shawnee Mission West":["#EAC217","#030302"],"Silver Lake":["#460406","#B26718"],"Skyline":["#09B0EE","#FFFFFF"],"Smith Center":["#FD0101","#FFFFFF"],"Smoky Valley":["#E75D29","#1F1F1D"],"Solomon":["#BF0404","#070808"],"South Barber":["#080808","#6B6B6B"],"South Central":["#070707","#FFFFFF"],"South Gray":["#024C97","#FFFFFF"],"South Haven":["#7D1618","#DFE54C"],"Southeast (Cherokee)":["#64A8E4","#000000"],"Southeast of Saline":["#181517","#AD99A5"],"Southern Coffey County":["#0045B4","#F7D32E"],"Southwestern Heights":["#CC0033","#FFFFFF"],"Spearville":["#3166C8","#303742"],"Spring Hill":["#4E2B82","#FDB71F"],"St Francis":["#009733","#EDE39F"],"St James":["#051A3C","#A51631"],"St John":["#CD5F37","#060405"],"St John's":["#28388F","#010103"],"St Mary's Colgan":["#0307AA","#FFFFFF"],"St Marys":["#0B67B1","#FFFFFF"],"St Paul":["#720506","#F8FA2E"],"St Thomas Aquinas":["#091549","#E3B63C"],"St Xavier":["#08359D","#FFFFFF"],"Stafford":["#880100","#030202"],"Stanton County":["#D26E05","#4E0204"],"Sterling":["#010101","#FFFFFF"],"Stockton":["#DD511B","#0B0706"],"Sublette":["#730707","#0A0A0A"],"Sylvan-Lucas Unified":["#CB0000","#FFFFFF"],"Syracuse":["#694D41","#0A0807"],"Tescott":["#06014B","#FFFFFF"],"Thomas More Prep":["#211D1F","#BAC0C3"],"Thunder Ridge":["#16315B","#C7D0DB"],"Tipton Catholic":["#28388F","#010103"],"Tonganoxie":["#D92026","#FFFFFF"],"Topeka High":["#F9B400","#000000"],"Topeka West":["#651191","#B8B5B9"],"Triplains":["#BB0B0B","#0146BA"],"Troy":["#0706FB","#FFFFFF"],"Turner":["#D08009","#1E1918"],"Udall":["#111214","#BBBBBB"],"Ulysses":["#F36821","#231E20"],"Uniontown":["#FD6601","#080504"],"Valley Center":["#41166D","#FCDF0F"],"Valley Falls":["#F8BE23","#FFFFFF"],"Valley Heights":["#280062","#0B001D"],"Victoria":["#FDC90D","#860114"],"WaKeeney-Trego":["#F6C139","#442163"],"Wabaunsee":["#193B8F","#FFFFFF"],"Wakefield":["#2302F0","#FFFFFF"],"Wallace County":["#0154A5","#06090C"],"Wamego":["#FA060B","#000000"],"Washburn Rural":["#025CAA","#FFFFFF"],"Washington":["#560F10","#DDC9C7"],"Washington County":["#EC1C24","#000000"],"Waverly":["#F97702","#0E0907"],"Wellington":["#F30405","#FFFFFF"],"Wellsville":["#820101","#02025A"],"Weskan":["#201C83","#03030E"],"West Elk":["#000670","#FB1318"],"West Franklin":["#0D0B54","#8B8B8F"],"Western Plains":["#050505","#4E4E4E"],"Wheatland-Grinnell":["#4A70B5","#010102"],"Wichita Classical":["#232759","#813146"],"Wichita Collegiate":["#FFC728","#2951A3"],"Wichita County":["#7C0203","#060303"],"Wichita East":["#202761","#FFFFFF"],"Wichita Heights":["#92162A","#020101"],"Wichita Independent":["#292670","#FFFFFF"],"Wichita North":["#C30000","#FFFFFF"],"Wichita Northwest":["#EFBE1B","#080680"],"Wichita South":["#CD1125","#FAEE78"],"Wichita Southeast":["#E99F08","#000000"],"Wichita Trinity":["#092249","#ACB7C9"],"Wichita West":["#56191C","#FDC526"],"Winfield":["#2E3192","#FFFFFF"],"Wyandotte":["#793C3E","#1F1616"],"Yates Center":["#02143C","#CCCFD7"]};
+const schoolColors = name => { const n = SCHOOLS[name] ? name : schoolOf(name); return (n && SCHOOL_COLORS[n]) || null; };
+function teamColors(t, x){
+  if (!t) return ['#5E6A7A', '#FFFFFF'];
+  const c = !(x && rulesOf(x).college) && schoolColors(t.name);
+  return c || [t.color || '#5E6A7A', t.color2 || '#FFFFFF'];
+}
+function colorLab(c){
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return null;
+  const n = parseInt(m[1], 16), f = u => (u /= 255) > 0.04045 ? ((u + 0.055) / 1.055) ** 2.4 : u / 12.92;
+  const r = f(n >> 16 & 255), gn = f(n >> 8 & 255), b = f(n & 255), h = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const x = h((r * .4124 + gn * .3576 + b * .1805) / .95047), y = h(r * .2126 + gn * .7152 + b * .0722), z = h((r * .0193 + gn * .1192 + b * .9505) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const colorGap = (a, b) => { const A = colorLab(a), B = colorLab(b); return A && B ? Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) : 99; };
+// A game's two colors: each team's first, unless they look alike; then the visitors wear their second (the home team its
+// second when the visitors' is white or no better).
+function gameColors(x){
+  const a = teamColors(x.teams.A, x), h = teamColors(x.teams.H, x);
+  if (colorGap(a[0], h[0]) >= 25) return {A:a[0], H:h[0]};
+  const fits = (c, o) => colorGap(c, '#FFFFFF') >= 20 && colorGap(c, o) >= 25;
+  if (fits(a[1], h[0])) return {A:a[1], H:h[0]};
+  if (fits(h[1], a[0])) return {A:a[0], H:h[1]};
+  return {A:a[0], H:h[0]};
+}
+const sideColor = (x, s) => gameColors(x)[s];
 // A school as a team for its logo: the saved team's colors and short name when there is one.
 function schoolTeam(n){
   const sc = SCHOOLS[n] || {}, saved = typeof findTeam === 'function' ? findTeam(n) : null;
   return {name:n, abbr:(saved && saved.abbr) || n.replace(/[^A-Za-z ]/g, '').split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase() || n.slice(0, 3).toUpperCase(),
-    color:(saved && saved.color) || '#5E6A7A', logo:sc.logo};
+    ...(([color, color2]) => ({color, color2}))(teamColors({name:n, color:saved && saved.color, color2:saved && saved.color2})), logo:sc.logo};
 }
 
 const FAN_Q = new URLSearchParams(location.search);
@@ -5115,7 +5152,8 @@ function pageTeam(){
     `<div class="tp-p"><b>${esc(k)}</b><span><a href="${playerHref(ros[k], n)}">${esc(ros[k])}</a></span></div>`).join('')}</div></section>` : '';
   const btns = [players ? '<button type="button" class="h-btn" data-tp-go="tp-pstats">Player stats</button>' : '', tstats ? '<button type="button" class="h-btn" data-tp-go="tp-tstats">Team stats</button>' : '',
     roster ? '<button type="button" class="h-btn" data-tp-go="tp-roster">Roster</button>' : ''].join('');
-  return `<section class="hcard tp-head"><div class="tp-id">${markFor(schoolTeam(n), 72)}<div><h1>${esc(n)}</h1>${sub ? `<p class="tp-sub">${esc(sub)}</p>` : ''}</div></div>${recs}<div class="tp-tools">${picker}</div>
+  const [b1, b2] = teamColors({name:n}), pale = c => colorGap(c, '#FFFFFF') < 12;
+  return `<section class="hcard tp-head"><div class="tp-band" aria-hidden="true"><i style="background:${esc(b1)}"></i><i class="${pale(b2) ? 'pale' : ''}" style="background:${esc(b2)}"></i></div><div class="tp-id">${markFor(schoolTeam(n), 72)}<div><h1>${esc(n)}</h1>${sub ? `<p class="tp-sub">${esc(sub)}</p>` : ''}</div></div>${recs}<div class="tp-tools">${picker}</div>
     <div class="tp-links">${btns}<span class="tp-sex">${sexSwitch()}</span></div></section>
     <section class="hcard fan-sec"><h2>${seasonLabel(SEASON)} Schedule</h2>${rows ? `<div class="tbl-wrap"><table class="st"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<p class="fan-note">${fan.ready ? 'No games yet.' : 'Loading games…'}</p>`}</section>${players}${tstats}${roster}`;
