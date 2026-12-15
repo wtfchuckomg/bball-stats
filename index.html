@@ -626,6 +626,29 @@ table.st tr.tot td{font-weight:700;color:var(--ink-2);border-top:1px solid var(-
 table.st tr.pct td{color:var(--muted);font-size:12.5px;padding-top:2px}
 table.st td .pn{color:var(--muted);font-weight:400;margin-right:5px}
 table.st.box tr.bx-sec td{background:var(--surface);font:700 12px/1 var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);padding-top:9px;padding-bottom:9px}
+.nm-s{display:none}
+table.st.box .nm-s{display:none}
+table.st.box .pw{display:none}
+@media (max-width:760px){table.st.box .nm-s{display:inline}}
+.bx-all{display:none;margin-left:auto;align-items:center;gap:8px;border:0;background:none;padding:0;font:400 14px/1 var(--sans);color:var(--ink-2);cursor:pointer}
+.bx-all i{position:relative;width:40px;height:24px;border-radius:12px;background:var(--line);border:1px solid var(--line);transition:background .15s}
+.bx-all i::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.bx-all[aria-checked="true"] i{background:var(--blue);border-color:var(--blue)}
+.bx-all[aria-checked="true"] i::after{transform:translateX(16px)}
+@media (max-width:760px){
+  .bx-all{display:inline-flex}
+  table.st.box:not(.all) .xc{display:none}
+  table.st.box:not(.all){font-size:13px}
+  table.st.box:not(.all) th,table.st.box:not(.all) td{padding-left:3px;padding-right:3px}
+  table.st.box:not(.all) th:first-child,table.st.box:not(.all) td:first-child{max-width:0;width:auto}
+  table.st.box:not(.all) th:not(:first-child),table.st.box:not(.all) td:not(:first-child){width:1%}
+  table.st.box.all th:first-child,table.st.box.all td:first-child{max-width:30vw}
+  table.st.box .nm-f{display:none}
+  .card.bx-card{padding-left:10px;padding-right:10px}
+  table.st.box:not(.all) .pd{display:none}
+  table.st.box:not(.all) .pw{display:inline}
+  table.st.box:not(.all) td .pn{margin-right:3px}
+}
 table.st.box th:first-child,table.st.box td:first-child{position:sticky;left:0;background:var(--card);z-index:1;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- entry pad ---------- */
@@ -2707,6 +2730,7 @@ document.addEventListener('click', e => {
   if (d.tab){ ui.tab = d.tab; tabAddress(true); renderView(); if (b.classList.contains('linkbtn2')) window.scrollTo({top:0, behavior:'smooth'}); return; }
   if (d.pbp){ ui.pbp = d.pbp; renderView(); return; }
   if (d.bxs){ ui.bxs = d.bxs; renderView(); return; }
+  if (d.bxall){ ui.bxAll = !ui.bxAll; document.querySelectorAll('table.st.box').forEach(t => t.classList.toggle('all', ui.bxAll)); document.querySelectorAll('.bx-all').forEach(x => x.setAttribute('aria-checked', ui.bxAll)); return; }
   if (d.rp) return rpAct(d.rp);   // anyone: the Gamecast's Replay
   if ('close' in d) return closeDialog();
   if (d.filter || d.freset) return;   // the play-by-play filters, handled with the views
@@ -3097,6 +3121,8 @@ function cardPbp(){
 
 /* ---------- Box Score tab ---------- */
 const BOX_COLS = ['PTS', 'FG', '3PT', 'FT', 'OREB', 'DREB', 'REB', 'AST', 'STL', 'BLK', 'TO', 'PF'];
+// on a phone the box shows PTS FG 3PT FT REB AST TO PF; All Stats adds OREB DREB STL BLK (ESPN's mobile box, Chuck 2026-12-14)
+const BOX_XC = new Set(['OREB', 'DREB', 'STL', 'BLK']), xcAt = i => BOX_XC.has(BOX_COLS[i]) ? ' xc' : '';
 const boxRow = p => [p.pts, `${p.fgm}-${p.fga}`, `${p.tpm}-${p.tpa}`, `${p.ftm}-${p.fta}`, p.oreb, p.dreb, p.reb, p.ast, p.stl, p.blk, p.to, p.pf];
 function boxTable(s, S = R.S){
   const T = g.teams, t = S.team[s];
@@ -3108,20 +3134,24 @@ function boxTable(s, S = R.S){
   const starters = five.map(n => all[n] || Object.assign(zeros(PL_KEYS), {n})).sort((a, b) => a.n - b.n);
   const reserves = rows.filter(p => !five.includes(p.n));
   const sec = l => `<tr class="bx-sec"><td>${l}</td><td colspan="${shotsOnly(g) ? 4 : BOX_COLS.length}"></td></tr>`;
-  const sch = ui.viewer && schoolOf(T[s].name), who = n => { const nm = rosterName(s, n); return nm && sch ? `<a class="pname" href="?player=${encodeURIComponent(nm)}&team=${encodeURIComponent(sch)}&in=state&g=${sexOf(g) === 'g' ? 'girls' : 'boys'}">${esc(nm)}</a>` : esc(nm || ''); };
+  const sch = ui.viewer && schoolOf(T[s].name), nm2 = nm => { const w = nm.trim().split(/\s+/); return w.length > 1 ? `<span class="nm-f">${esc(nm)}</span><span class="nm-s">${esc(w[0][0])}. ${esc(w.slice(1).join(' '))}</span>` : esc(nm); },
+    who = n => { const nm = rosterName(s, n); return nm && sch ? `<a class="pname" href="?player=${encodeURIComponent(nm)}&team=${encodeURIComponent(sch)}&in=state&g=${sexOf(g) === 'g' ? 'girls' : 'boys'}">${nm2(nm)}</a>` : nm ? nm2(nm) : ''; };
   const so = shotsOnly(g), cols = so ? BOX_COLS.slice(0, 4) : BOX_COLS, cells = p => so ? boxRow(p).slice(0, 4) : boxRow(p);
-  const prow = p => `<tr class="${p.dq ? 'dq' : ''}"><td>${/^\d+$/.test(p.n) ? `<span class="pn">${esc(p.n)}</span>${who(p.n)}` : esc(p.n)}${p.dq === 'ejected' ? `<span class="dqtag" title="ejected">EJ</span>` : ''}</td>${cells(p).map((v, i) => `<td${i === 11 && p.pf >= 5 ? ' class="pf5"' : ''}>${v}</td>`).join('')}</tr>`;
+  const prow = p => `<tr class="${p.dq ? 'dq' : ''}"><td>${/^\d+$/.test(p.n) ? `<span class="pn">${esc(p.n)}</span>${who(p.n)}` : esc(p.n)}${p.dq === 'ejected' ? `<span class="dqtag" title="ejected">EJ</span>` : ''}</td>${cells(p).map((v, i) => `<td class="${(i === 11 && p.pf >= 5 ? 'pf5' : '') + xcAt(i)}">${v}</td>`).join('')}</tr>`;
   const body = five.length ? sec('Starters') + starters.map(prow).join('') + (reserves.length ? sec('Reserves') + reserves.map(prow).join('') : '') : rows.map(prow).join('');
   // team-only rebounds, turnovers and fouls (no player) show as a TEAM line
   const sum = k => rows.reduce((n, p) => n + p[k], 0);
   // (and points, when a basket or free throw went down with nobody seeing who)
   const tm = Object.fromEntries(PL_KEYS.map(k => [k, t[k] - sum(k)]));
-  const teamLine = (so ? ['pts', 'fga', 'tpa', 'fta'] : PL_KEYS).some(k => tm[k]) ? `<tr><td>TEAM</td>${cells(tm).map(v => `<td>${v}</td>`).join('')}</tr>` : '';
-  return `<section class="card"><div class="bx-team">${teamMark(s, 26)}${esc(T[s].name)}</div>
-    ${rows.length || five.length || teamLine ? `<div class="tbl-wrap"><table class="st box"><thead><tr><th>Player</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+  const teamLine = (so ? ['pts', 'fga', 'tpa', 'fta'] : PL_KEYS).some(k => tm[k]) ? `<tr><td>TEAM</td>${cells(tm).map((v, i) => `<td class="${xcAt(i)}">${v}</td>`).join('')}</tr>` : '';
+  const pc2 = (m, a) => `<span class="pd">${pct(m, a)}%</span><span class="pw">${a ? Math.round(m / a * 100) : 0}%</span>`;
+  const pcts = {FG:pc2(t.fgm, t.fga), '3PT':pc2(t.tpm, t.tpa), FT:pc2(t.ftm, t.fta)};
+  const allSw = so ? '' : `<button type="button" class="bx-all" role="switch" aria-checked="${!!ui.bxAll}" data-bxall="1">All Stats<i></i></button>`;
+  return `<section class="card bx-card"><div class="bx-team">${teamMark(s, 26)}${esc(T[s].name)}${allSw}</div>
+    ${rows.length || five.length || teamLine ? `<div class="tbl-wrap"><table class="st box${ui.bxAll ? ' all' : ''}"><thead><tr><th>Player</th>${cols.map((c, i) => `<th class="${xcAt(i)}">${c}</th>`).join('')}</tr></thead>
       <tbody>${body}${teamLine}
-      <tr class="tot"><td>Totals</td>${cells(t).map(v => `<td>${v}</td>`).join('')}</tr>
-      <tr class="pct"><td></td><td></td><td>${pct(t.fgm, t.fga)}%</td><td>${pct(t.tpm, t.tpa)}%</td><td>${pct(t.ftm, t.fta)}%</td>${so ? '' : '<td colspan="8"></td>'}</tr></tbody></table></div>`
+      <tr class="tot"><td>Totals</td>${cells(t).map((v, i) => `<td class="${xcAt(i)}">${v}</td>`).join('')}</tr>
+      <tr class="pct"><td></td>${cols.map((c, i) => `<td class="${xcAt(i)}">${c in pcts ? pcts[c] : ''}</td>`).join('')}</tr></tbody></table></div>`
       : '<div class="empty">No stats yet.</div>'}</section>`;
 }
 function viewBoxTab(){ return boxTable('A') + boxTable('H'); }
