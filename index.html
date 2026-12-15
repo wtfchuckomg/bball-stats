@@ -397,7 +397,7 @@ a.abtn{display:inline-block;text-decoration:none}
 .st-scorebox{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:60px}
 .st-score{display:flex;align-items:center;gap:7px;font:800 44px/1 var(--cond);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .st-side.home .st-score{flex-direction:row-reverse}
-.st-poss{width:11px;height:7px;border-radius:50%;background:var(--ink-2)}
+.st-poss{font:700 11px/1 var(--sans);letter-spacing:.06em;color:var(--ink-2)}
 .st-tos{display:flex;gap:4px}
 .st-tos i{width:5px;height:5px;border-radius:50%;background:var(--to-off)}
 .st-tos i.on{background:var(--to)}
@@ -439,7 +439,8 @@ input.st-clock{width:72px;text-align:center;border:1px solid var(--line);border-
   .strip-in{padding:10px 10px;gap:6px}
   .st-id{display:none}
   .st-logo{width:46px;height:46px}
-  .st-score{font-size:38px}
+  .st-score{font-size:38px;position:relative}
+  .st-poss{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font-size:10px}
   .st-mid{min-width:0}
   .st-line1{font-size:16px}
   .st-fouls{text-align:center}
@@ -1904,7 +1905,7 @@ function renderBoard(){
     return `<div class="st-side ${s === 'H' ? 'home' : 'away'}${won && won !== s ? ' lose' : ''}" style="--tc:${esc(sideColor(g, s))}">
       <div class="st-logo">${teamMark(s, 64)}</div>
       <div class="st-id"><div class="st-name">${esc(fullName(T[s]))}</div><div class="st-rec">${esc(headRec(s))}</div></div>
-      <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${has ? '<span class="st-poss" title="Has the ball"></span>' : ''}${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
+      <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${has ? '<span class="st-poss" title="Has the ball">POSS</span>' : ''}${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
         ${st.final || shotsOnly(g) ? '' : `<div class="st-fouls ${b ? 'bonus' : ''}" title="${st.fouls[s]} team ${st.fouls[s] === 1 ? 'foul' : 'fouls'} this ${ru.n === 2 ? 'half' : 'quarter'}">${b ? `<span class="bn">${b}</span>` : `${st.fouls[s]} ${st.fouls[s] === 1 ? 'foul' : 'fouls'}`}</div>
         <div class="st-tos" title="${st.tos[s].f} full and ${st.tos[s].s} thirty-second timeouts left">${dots(s)}</div>`}</div></div>`;
   };
