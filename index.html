@@ -397,7 +397,6 @@ a.abtn{display:inline-block;text-decoration:none}
 .st-scorebox{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:60px}
 .st-score{display:flex;align-items:center;gap:7px;font:800 44px/1 var(--cond);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .st-side.home .st-score{flex-direction:row-reverse}
-.st-poss{font:700 11px/1 var(--sans);letter-spacing:.06em;color:var(--ink-2)}
 .st-tos{display:flex;gap:4px}
 .st-tos i{width:5px;height:5px;border-radius:50%;background:var(--to-off)}
 .st-tos i.on{background:var(--to)}
@@ -439,8 +438,7 @@ input.st-clock{width:72px;text-align:center;border:1px solid var(--line);border-
   .strip-in{padding:10px 10px;gap:6px}
   .st-id{display:none}
   .st-logo{width:46px;height:46px}
-  .st-score{font-size:38px;position:relative}
-  .st-poss{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font-size:10px}
+  .st-score{font-size:38px}
   .st-mid{min-width:0}
   .st-line1{font-size:16px}
   .st-fouls{text-align:center}
@@ -615,7 +613,10 @@ body.starting #sharebtn,body.starting .navtools [data-open="setup"],body.startin
 .cmp-half i{border-radius:0;min-width:0}
 
 /* box score tables */
-.bx-team{display:flex;align-items:center;gap:8px;font:600 15px/1.2 var(--sans);color:var(--ink-2);margin-bottom:8px}
+.bx-team{display:flex;align-items:center;gap:10px;font:700 22px/1.1 var(--cond);color:var(--ink-2);margin-bottom:14px}
+.card.bx-card{padding:18px 0 0;overflow:hidden}
+.bx-card .bx-team{padding:0 16px}
+.bx-card .empty{padding:0 16px 16px}
 table.st{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
 table.st th{font:500 12px/1.2 var(--sans);color:var(--muted);text-align:right;padding:6px 7px;border-bottom:1px solid var(--line);white-space:nowrap;text-transform:uppercase}
 table.st td{padding:8px 7px;text-align:right;border-bottom:1px solid var(--line-2);white-space:nowrap;color:var(--ink)}
@@ -625,7 +626,18 @@ table.st tr:last-child td{border-bottom:0}
 table.st tr.tot td{font-weight:700;color:var(--ink-2);border-top:1px solid var(--line)}
 table.st tr.pct td{color:var(--muted);font-size:12.5px;padding-top:2px}
 table.st td .pn{color:var(--muted);font-weight:400;margin-right:5px}
-table.st.box tr.bx-sec td{background:var(--surface);font:700 12px/1 var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);padding-top:9px;padding-bottom:9px}
+/* ESPN's box score: section rows carry the heads, a rule after the names, striped rows, totals and percents at the foot */
+table.st.box{font-size:14.5px}
+table.st.box td{padding:10px 7px;border:0;color:var(--ink)}
+table.st.box td:first-child{padding-left:16px;padding-right:12px;border-right:1px solid var(--line);width:1%;color:var(--ink-2);font-weight:500}
+table.st.box td:last-child{padding-right:16px}
+table.st.box td .pn{color:var(--muted);font-weight:400;margin:0 0 0 5px}
+table.st.box tr.z td{background:var(--surface)}
+table.st.box tr.bx-sec td{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font:500 14px/1 var(--sans);text-transform:uppercase;color:var(--ink);padding-top:12px;padding-bottom:12px}
+table.st.box tr.bx-sec td:first-child{color:var(--ink)}
+table.st.box tr.tot td{background:var(--card);border-top:1px solid var(--line);font-weight:700;color:var(--ink-2);padding-top:12px;padding-bottom:12px}
+table.st.box tr.tot td:first-child{font-weight:500;text-transform:uppercase}
+table.st.box tr.pct td{background:var(--surface);border-top:1px solid var(--line);font-weight:700;color:var(--ink-2);font-size:14.5px;padding-top:12px;padding-bottom:12px}
 .nm-s{display:none}
 table.st.box .nm-s{display:none}
 table.st.box .pw{display:none}
@@ -638,18 +650,20 @@ table.st.box .pw{display:none}
 @media (max-width:760px){
   .bx-all{display:inline-flex}
   table.st.box:not(.all) .xc{display:none}
-  table.st.box:not(.all){font-size:13px}
-  table.st.box:not(.all) th,table.st.box:not(.all) td{padding-left:3px;padding-right:3px}
-  table.st.box:not(.all) th:first-child,table.st.box:not(.all) td:first-child{max-width:0;width:auto}
-  table.st.box:not(.all) th:not(:first-child),table.st.box:not(.all) td:not(:first-child){width:1%}
-  table.st.box.all th:first-child,table.st.box.all td:first-child{max-width:30vw}
+  table.st.box,table.st.box tr.bx-sec td,table.st.box tr.pct td{font-size:13px}
+  @media (max-width:380px){table.st.box,table.st.box tr.bx-sec td,table.st.box tr.pct td{font-size:12px} table.st.box td:first-child{max-width:24vw}}
+  table.st.box td{padding-left:2px;padding-right:2px}
+  table.st.box td:first-child{padding-left:10px;padding-right:5px;max-width:25vw}
+  table.st.box.all td{padding-left:7px;padding-right:7px}
+  table.st.box.all td:first-child{max-width:34vw;padding-left:10px}
+  table.st.box td .pn{margin-left:3px}
+  table.st.box td:last-child{padding-right:8px}
+  .bx-card .bx-team{padding:0 12px}
   table.st.box .nm-f{display:none}
-  .card.bx-card{padding-left:10px;padding-right:10px}
   table.st.box:not(.all) .pd{display:none}
   table.st.box:not(.all) .pw{display:inline}
-  table.st.box:not(.all) td .pn{margin-right:3px}
 }
-table.st.box th:first-child,table.st.box td:first-child{position:sticky;left:0;background:var(--card);z-index:1;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+table.st.box th:first-child,table.st.box td:first-child{position:sticky;left:0;background:var(--card);z-index:1;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- entry pad ---------- */
 .pad{display:flex;flex-direction:column;gap:14px}
@@ -1924,11 +1938,11 @@ function renderBoard(){
   const won = st.final && st.score.A !== st.score.H ? (st.score.A > st.score.H ? 'A' : 'H') : null;
   const fullName = t => { const m = t.mascot || schoolMascot(t.name); return m && !String(t.name).toLowerCase().endsWith(m.toLowerCase()) ? `${t.name} ${m}` : t.name; };
   const side = s => {
-    const has = !st.final && st.poss === s, b = R.bonusOf(s);
+    const b = R.bonusOf(s);
     return `<div class="st-side ${s === 'H' ? 'home' : 'away'}${won && won !== s ? ' lose' : ''}" style="--tc:${esc(sideColor(g, s))}">
       <div class="st-logo">${teamMark(s, 64)}</div>
       <div class="st-id"><div class="st-name">${esc(fullName(T[s]))}</div><div class="st-rec">${esc(headRec(s))}</div></div>
-      <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${has ? '<span class="st-poss" title="Has the ball">POSS</span>' : ''}${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
+      <div class="st-scorebox"><div class="st-score"><span>${st.score[s]}</span>${won === s ? '<i class="st-win" title="Won"></i>' : ''}</div>
         ${st.final || shotsOnly(g) ? '' : `<div class="st-fouls ${b ? 'bonus' : ''}" title="${st.fouls[s]} team ${st.fouls[s] === 1 ? 'foul' : 'fouls'} this ${ru.n === 2 ? 'half' : 'quarter'}">${b ? `<span class="bn">${b}</span>` : `${st.fouls[s]} ${st.fouls[s] === 1 ? 'foul' : 'fouls'}`}</div>
         <div class="st-tos" title="${st.tos[s].f} full and ${st.tos[s].s} thirty-second timeouts left">${dots(s)}</div>`}</div></div>`;
   };
@@ -3133,22 +3147,25 @@ function boxTable(s, S = R.S){
   const five = T[s].starters || [];
   const starters = five.map(n => all[n] || Object.assign(zeros(PL_KEYS), {n})).sort((a, b) => a.n - b.n);
   const reserves = rows.filter(p => !five.includes(p.n));
-  const sec = l => `<tr class="bx-sec"><td>${l}</td><td colspan="${shotsOnly(g) ? 4 : BOX_COLS.length}"></td></tr>`;
+  const so = shotsOnly(g), cols = so ? BOX_COLS.slice(0, 4) : BOX_COLS, cells = p => so ? boxRow(p).slice(0, 4) : boxRow(p);
+  // ESPN's box: each section's own row carries the column heads (Chuck, 2026-12-14)
+  const sec = l => `<tr class="bx-sec"><td>${l}</td>${cols.map((c, i) => `<td class="${xcAt(i)}">${c}</td>`).join('')}</tr>`;
   const sch = ui.viewer && schoolOf(T[s].name), nm2 = nm => { const w = nm.trim().split(/\s+/); return w.length > 1 ? `<span class="nm-f">${esc(nm)}</span><span class="nm-s">${esc(w[0][0])}. ${esc(w.slice(1).join(' '))}</span>` : esc(nm); },
     who = n => { const nm = rosterName(s, n); return nm && sch ? `<a class="pname" href="?player=${encodeURIComponent(nm)}&team=${encodeURIComponent(sch)}&in=state&g=${sexOf(g) === 'g' ? 'girls' : 'boys'}">${nm2(nm)}</a>` : nm ? nm2(nm) : ''; };
-  const so = shotsOnly(g), cols = so ? BOX_COLS.slice(0, 4) : BOX_COLS, cells = p => so ? boxRow(p).slice(0, 4) : boxRow(p);
-  const prow = p => `<tr class="${p.dq ? 'dq' : ''}"><td>${/^\d+$/.test(p.n) ? `<span class="pn">${esc(p.n)}</span>${who(p.n)}` : esc(p.n)}${p.dq === 'ejected' ? `<span class="dqtag" title="ejected">EJ</span>` : ''}</td>${cells(p).map((v, i) => `<td class="${(i === 11 && p.pf >= 5 ? 'pf5' : '') + xcAt(i)}">${v}</td>`).join('')}</tr>`;
-  const body = five.length ? sec('Starters') + starters.map(prow).join('') + (reserves.length ? sec('Reserves') + reserves.map(prow).join('') : '') : rows.map(prow).join('');
+  // name first, then the number, muted: "R. Barrett #9" (ESPN); striped from the first row of each section
+  const prow = (p, k) => `<tr class="${(p.dq ? 'dq' : '') + (k % 2 ? '' : ' z')}"><td>${/^\d+$/.test(p.n) ? (rosterName(s, p.n) ? `${who(p.n)}<span class="pn">#${esc(p.n)}</span>` : `#${esc(p.n)}`) : esc(p.n)}${p.dq === 'ejected' ? `<span class="dqtag" title="ejected">EJ</span>` : ''}</td>${cells(p).map((v, i) => `<td class="${(i === 11 && p.pf >= 5 ? 'pf5' : '') + xcAt(i)}">${v}</td>`).join('')}</tr>`;
+  const last = five.length ? (reserves.length ? reserves : starters) : rows;
+  const body = five.length ? sec('Starters') + starters.map(prow).join('') + (reserves.length ? sec('Reserves') + reserves.map(prow).join('') : '') : sec('Players') + rows.map(prow).join('');
   // team-only rebounds, turnovers and fouls (no player) show as a TEAM line
   const sum = k => rows.reduce((n, p) => n + p[k], 0);
   // (and points, when a basket or free throw went down with nobody seeing who)
   const tm = Object.fromEntries(PL_KEYS.map(k => [k, t[k] - sum(k)]));
-  const teamLine = (so ? ['pts', 'fga', 'tpa', 'fta'] : PL_KEYS).some(k => tm[k]) ? `<tr><td>TEAM</td>${cells(tm).map((v, i) => `<td class="${xcAt(i)}">${v}</td>`).join('')}</tr>` : '';
+  const teamLine = (so ? ['pts', 'fga', 'tpa', 'fta'] : PL_KEYS).some(k => tm[k]) ? `<tr class="${last.length % 2 ? '' : 'z'}"><td>TEAM</td>${cells(tm).map((v, i) => `<td class="${xcAt(i)}">${v}</td>`).join('')}</tr>` : '';
   const pc2 = (m, a) => `<span class="pd">${pct(m, a)}%</span><span class="pw">${a ? Math.round(m / a * 100) : 0}%</span>`;
   const pcts = {FG:pc2(t.fgm, t.fga), '3PT':pc2(t.tpm, t.tpa), FT:pc2(t.ftm, t.fta)};
   const allSw = so ? '' : `<button type="button" class="bx-all" role="switch" aria-checked="${!!ui.bxAll}" data-bxall="1">All Stats<i></i></button>`;
   return `<section class="card bx-card"><div class="bx-team">${teamMark(s, 26)}${esc(T[s].name)}${allSw}</div>
-    ${rows.length || five.length || teamLine ? `<div class="tbl-wrap"><table class="st box${ui.bxAll ? ' all' : ''}"><thead><tr><th>Player</th>${cols.map((c, i) => `<th class="${xcAt(i)}">${c}</th>`).join('')}</tr></thead>
+    ${rows.length || five.length || teamLine ? `<div class="tbl-wrap"><table class="st box${ui.bxAll ? ' all' : ''}">
       <tbody>${body}${teamLine}
       <tr class="tot"><td>Totals</td>${cells(t).map((v, i) => `<td class="${xcAt(i)}">${v}</td>`).join('')}</tr>
       <tr class="pct"><td></td>${cols.map((c, i) => `<td class="${xcAt(i)}">${c in pcts ? pcts[c] : ''}</td>`).join('')}</tr></tbody></table></div>`
