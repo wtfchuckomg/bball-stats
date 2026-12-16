@@ -1919,7 +1919,9 @@ function paintPadClock(){ const el = $('#padclk'); if (el) el.outerHTML = padClo
 // The header's record, ESPN style "12-12, 6-8 Away": worked out from every shared game through this one, once they've
 // loaded (Chuck, 2026-12-11); a record the scorer typed, or plain Away/Home, until then.
 function headRec(s){
-  const typed = g.teams[s].rec || (s === 'A' ? 'Away' : 'Home');
+  // a record typed in Setup wins over the worked-out one (Chuck, 2026-12-15)
+  if (g.teams[s].rec) return g.teams[s].rec;
+  const typed = s === 'A' ? 'Away' : 'Home';
   if (!fan.ready || g.sample) return typed;
   const sex = sexOf(g), key = `${sex}|${g.id}|${g.plays.length}|${R.st.final ? 1 : 0}`;
   if (headRec.key !== key || headRec.remote !== fan.remote){
@@ -5191,7 +5193,7 @@ function recThrough(G){
       const won = g0.st.score.A > g0.st.score.H ? 'A' : g0.st.score.H > g0.st.score.A ? 'H' : null;
       ['A', 'H'].forEach(s => { const n = g0.sch[s]; if (!n || !won) return; const r = run[n] || (run[n] = R0()), k = won === s ? 'w' : 'l'; r[k]++; r[(s === 'A' ? 'a' : 'h') + k]++; });
     }
-    ['A', 'H'].forEach(s => { const r = g0.sch[s] && run[g0.sch[s]]; T[s] = r && r.w + r.l ? `(${r.w}-${r.l}, ${s === 'A' ? `${r.aw}-${r.al} Away` : `${r.hw}-${r.hl} Home`})` : s === 'A' ? 'Away' : 'Home'; });
+    ['A', 'H'].forEach(s => { const r = g0.sch[s] && run[g0.sch[s]], typed = String(g0.x.teams[s].rec || '').trim(); T[s] = typed ? `(${typed})` : r && r.w + r.l ? `(${r.w}-${r.l}, ${s === 'A' ? `${r.aw}-${r.al} Away` : `${r.hw}-${r.hl} Home`})` : s === 'A' ? 'Away' : 'Home'; });
     out[g0.x.id] = T;
   });
   return out;
