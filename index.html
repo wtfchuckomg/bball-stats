@@ -3679,7 +3679,7 @@ function listen(){
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed' || ch.doc.metadata.hasPendingWrites) return;
       const id = ch.doc.id, d = ch.doc.data(), local = db.games[id];
-      if (id === teamsDocId()) return mergeTeams(d.json);   // the saved-teams library, not a game
+      if (id === teamsDocId()){ if (d.public !== true) syncTeams(0); return mergeTeams(d.json); }   // the saved-teams library, not a game (shared since 2026-12-15)
       if (d.kind && d.kind !== 'game') return;   // the scorer's profile, not a game
       const lu = local ? local.updated || 0 : -1, ru = d.updated || 0;
       if (ru > lu){
@@ -4041,6 +4041,20 @@ function findTeam(name, sex = 'b'){
   const sch = typeof schoolOf === 'function' && schoolOf(name); if (!sch) return null;
   return savedTeams().filter(x => (x.sex === 'g' ? 'g' : 'b') === sex && schoolOf(x.name) === sch).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0] || null;
 }
+// Every scorer's saved teams are shared (Chuck, 2026-12-15: rosters he put in weren't showing up for others):
+// a school with no roster of your own takes the one someone else saved, the admin's first, else the newest.
+let sharedLibs = [];
+function findShared(name, sex = 'b'){
+  const sch = (typeof schoolOf === 'function' && schoolOf(name)) || name, k = libKey(name, sex);
+  let best = null, bestAdmin = false;
+  sharedLibs.forEach(({owner, lib}) => Object.entries(lib).forEach(([key, t]) => {
+    if (!t || t.deleted || !t.name || !Object.keys(t.roster || {}).length || (t.sex === 'g' ? 'g' : 'b') !== sex) return;
+    if (key !== k && ((typeof schoolOf === 'function' && schoolOf(t.name)) || t.name) !== sch) return;
+    const adm = owner === ADMIN_UID;
+    if (!best || (adm && !bestAdmin) || (adm === bestAdmin && (t.updated || 0) > (best.updated || 0))){ best = t; bestAdmin = adm; }
+  }));
+  return best;
+}
 const rosterToText = r => Object.entries(r || {}).sort((a, b) => a[0] - b[0]).map(([n, v]) => `${n} ${v}`).join('\n');
 function parseRosterText(txt){
   const o = {};
@@ -4093,7 +4107,7 @@ function syncTeams(delay = 700){
   clearTimeout(teamTimer);
   teamTimer = setTimeout(() => {
     const {fsM, fsdb} = sync.api;
-    fsM.setDoc(fsM.doc(fsdb, COLL, teamsDocId()), {owner:sync.user.uid, updated:Date.now(), public:false, kind:'teams', json:JSON.stringify(teamLib())})
+    fsM.setDoc(fsM.doc(fsdb, COLL, teamsDocId()), {owner:sync.user.uid, updated:Date.now(), public:true, kind:'teams', json:JSON.stringify(teamLib())})
       .catch(e => { sync.err = friendlySync(e); sync.state = 'error'; renderSync(); });
   }, delay);
 }
@@ -4154,7 +4168,7 @@ function schoolDatalist(){
 }
 function dlgTeam(key){
   const lt = key && teamLib()[key], nw = !key && ui.teamNew, lg = nw && (logoLib.list || []).find(x => x.name === (SCHOOLS[nw.name] || {}).logo || x.name === nw.name);
-  const t = (lt && !lt.deleted && lt) || (nw ? {name:nw.name, sex:nw.sex, mascot:schoolMascot(nw.name) || (lg && lg.mascot) || '', abbr:'', key:schoolLetters(nw.name), color:'#1F4E9C', roster:{}} : {name:'', sex:teamSex(), mascot:'', abbr:'', color:'#1F4E9C', roster:{}});
+  const t = (lt && !lt.deleted && lt) || (nw ? {name:nw.name, sex:nw.sex, mascot:schoolMascot(nw.name) || (lg && lg.mascot) || '', abbr:'', key:schoolLetters(nw.name), color:'#1F4E9C', roster:nw.roster || {}} : {name:'', sex:teamSex(), mascot:'', abbr:'', color:'#1F4E9C', roster:{}});
   return `${dlgHead(key ? 'Edit team' : 'Add a team')}<div class="dlg-bd"><div class="grp">${sexSeg(t.sex === 'g' ? 'g' : 'b', 't-sex')}<div class="teamset k5">
       <div class="fld"><label class="eyebrow" for="t-name">School</label><input class="inp" id="t-name" list="teamlib" autocomplete="off" value="${esc(t.name)}" placeholder="School name">${schoolDatalist()}</div>
       <div class="fld"><label class="eyebrow" for="t-mascot">Mascot</label><input class="inp" id="t-mascot" value="${esc(t.mascot || '')}" placeholder="e.g. Bulldogs"></div>
@@ -4191,14 +4205,14 @@ document.addEventListener('click', e => {
   }
   if ('teamSave' in d) return saveTeamDialog(d.teamSave);
   if (d.useroster){
-    const s = d.useroster, t = findTeam($(`#s-${s}-name`).value, pickedSex());
+    const s = d.useroster, t = findTeam($(`#s-${s}-name`).value, pickedSex()) || findShared($(`#s-${s}-name`).value, pickedSex());
     if (t){ $(`#s-${s}-roster`).value = rosterToText(t.roster); $(`#s-${s}-lib`).textContent = 'Using the saved roster.'; }
   }
 });
 // Typing a saved school's name in Setup fills its mascot, short name, color and (if the box is empty) roster.
 document.addEventListener('input', e => {
   const el = e.target; if (!el.id || !/^s-[AH]-name$/.test(el.id)) return;
-  const s = el.id[2], t = findTeam(el.value, pickedSex()), hint = $(`#s-${s}-lib`);
+  const s = el.id[2], t = findTeam(el.value, pickedSex()) || findShared(el.value, pickedSex()), hint = $(`#s-${s}-lib`);
   // the school's mascot and letters, saved or default; letters the other school already has are left to the tracker
   const mas = $(`#s-${s}-mascot`), keyIn = $(`#s-${s}-key`), oth = $(`#s-${s === 'A' ? 'H' : 'A'}-key`);
   const lt = (t && t.key) || schoolLetters(el.value);
@@ -4210,8 +4224,8 @@ document.addEventListener('input', e => {
   $(`#s-${s}-abbr`).value = t.abbr || '';
   if (!sc){ $(`#s-${s}-color`).value = t.color || '#1F4E9C'; if (t.color2 && c2) c2.value = t.color2; }
   const box = $(`#s-${s}-roster`), n = Object.keys(t.roster || {}).length;
-  if (!n) hint.textContent = 'Filled from your saved teams.';
-  else if (!box.value.trim()){ box.value = rosterToText(t.roster); hint.textContent = `Filled from your saved teams: ${plural2(n, 'player')}.`; }
+  if (!n) hint.textContent = 'Filled from saved teams.';
+  else if (!box.value.trim()){ box.value = rosterToText(t.roster); hint.textContent = `Filled from saved teams: ${plural2(n, 'player')}.`; }
   else hint.innerHTML = `Saved roster has ${plural2(n, 'player')}. <button type="button" class="linkbtn" data-useroster="${s}">Use it</button>`;
 });
 </script>
@@ -5002,9 +5016,10 @@ async function scorerTools(appM, app){
 function watchPublic(fsM, fsdb){
   if (watchPublic.on) return; watchPublic.on = true;
   fsM.onSnapshot(fsM.query(fsM.collection(fsdb, COLL), fsM.where('public', '==', true)), snap => {
-    const next = {};
-    snap.forEach(d => { const v = d.data(); if (v.deleted || (v.kind && v.kind !== 'game') || !v.json) return; try { const x = JSON.parse(v.json); x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
-    fan.remote = next; fan.err = ''; fan.ready = true;
+    const next = {}, libs = [];
+    snap.forEach(d => { const v = d.data(); if (v.kind === 'teams' && v.json){ try { libs.push({owner:v.owner, lib:JSON.parse(v.json) || {}}); } catch (e) {} return; }
+      if (v.deleted || (v.kind && v.kind !== 'game') || !v.json) return; try { const x = JSON.parse(v.json); x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
+    fan.remote = next; sharedLibs = libs; fan.err = ''; fan.ready = true;
     if (fan.on){ sexByGames(); renderFan(); }
     renderStrip();
     if (!fan.on && g && R) try { renderBoard(); } catch (e) {}
@@ -5197,6 +5212,8 @@ function pageTeam(){
   // The roster from the school's games this season: every number anyone has typed for them, the latest game's name winning.
   const ros = {};
   G.forEach(x => ['A', 'H'].forEach(sd => { if ((x.sch[sd] || x.x.teams[sd].name) !== n) return; Object.entries(x.x.teams[sd].roster || {}).forEach(([k, v]) => { if (/^\d+$/.test(k) && v) ros[k] = v; }); }));
+  const saved = findTeam(n, fan.sex) || findShared(n, fan.sex);
+  if (saved && Object.keys(saved.roster || {}).length){ Object.keys(ros).forEach(k => delete ros[k]); Object.assign(ros, saved.roster); }
   const rlist = Object.keys(ros).sort((a, b) => a - b);
   const {T: TL} = seasonLines(fanGames()), trow = TL.filter(t => t.school === n);
   const tstats = trow.length ? `<section class="hcard fan-sec" id="tp-tstats"><h2>${seasonLabel(SEASON)} Team Stats</h2>${statsTable(trow, T_COLS, 'ppg', t => esc(t.school))}</section>` : '';
@@ -5217,7 +5234,7 @@ document.addEventListener('click', e => {
   const r = e.target.closest && e.target.closest('[data-tp-roster]'); if (!r) return;
   const n = r.dataset.tpRoster, sex = fan.sex === 'g' ? 'g' : 'b', t = findTeam(n, sex);
   ui.teamSex = sex; ui.teamFrom = 'tp';
-  if (t){ ui.teamKey = libKey(t.name, sex); ui.teamNew = null; } else { ui.teamKey = ''; ui.teamNew = {name:n, sex}; }
+  if (t){ ui.teamKey = libKey(t.name, sex); ui.teamNew = null; } else { const sh = findShared(n, sex); ui.teamKey = ''; ui.teamNew = {name:n, sex, roster:sh ? {...sh.roster} : {}}; }
   openDialog('team');
 });
 document.addEventListener('click', e => {
