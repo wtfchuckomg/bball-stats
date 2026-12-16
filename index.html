@@ -4163,7 +4163,7 @@ function dlgTeam(key){
       <div class="fld"><label class="eyebrow" for="t-color">Color</label><input type="color" id="t-color" value="${esc(t.color || '#1F4E9C')}"></div></div>
     <div class="fld"><label class="eyebrow" for="t-roster">Roster · one player per line, number then name</label>
       <textarea class="inp" id="t-roster" rows="10" placeholder="3 Cole Brandt&#10;12 Mason Ortiz">${esc(rosterToText(t.roster))}</textarea></div></div></div>
-    <div class="dlg-ft"><button type="button" class="btn" data-open="teams">Back</button><button type="button" class="btn primary" data-team-save="${esc(key || '')}">Save team</button></div>`;
+    <div class="dlg-ft">${ui.teamFrom === 'tp' ? '<button type="button" class="btn" data-close>Cancel</button>' : '<button type="button" class="btn" data-open="teams">Back</button>'}<button type="button" class="btn primary" data-team-save="${esc(key || '')}">Save team</button></div>`;
 }
 function saveTeamDialog(oldKey){
   const name = $('#t-name').value.trim();
@@ -4173,15 +4173,16 @@ function saveTeamDialog(oldKey){
   if (oldKey && oldKey !== libKey(name, t.sex)) forgetTeam(oldKey);
   teamLib()[libKey(name, t.sex)] = {...t, updated:Date.now()};
   const fixed = rosterFix(name, t.sex, t.roster);
-  ui.teamSex = t.sex; persist(); syncTeams(); openDialog('teams'); filterTeams();
+  ui.teamSex = t.sex; persist(); syncTeams();
+  if (ui.teamFrom === 'tp'){ ui.teamFrom = null; closeDialog(); renderFan(); } else { openDialog('teams'); filterTeams(); }
   if (g && fixed.some(x => x.id === g.id)){ g = db.games[g.id]; refresh(); }
   toast(fixed.length ? `Team saved · names updated in ${plural2(fixed.length, 'game')}` : 'Team saved');
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('button'); if (!b || ui.viewer) return;
+  const b = e.target.closest && e.target.closest('button'); if (!b || (ui.viewer && !(ui.teamFrom === 'tp' && ui.dlg === 'team'))) return;
   const d = b.dataset;
-  if ('teamEdit' in d){ ui.teamKey = d.teamEdit; ui.teamNew = null; return openDialog('team'); }
-  if (d.teamNew){ ui.teamKey = ''; ui.teamNew = {name:d.teamNew, sex:teamSex()}; return openDialog('team'); }
+  if ('teamEdit' in d){ ui.teamKey = d.teamEdit; ui.teamNew = null; ui.teamFrom = null; return openDialog('team'); }
+  if (d.teamNew){ ui.teamKey = ''; ui.teamFrom = null; ui.teamNew = {name:d.teamNew, sex:teamSex()}; return openDialog('team'); }
   if (d.tmsex){ ui.teamSex = d.tmsex; ui.confirm = null; return redrawTeams(); }
   if (d.teamDel){
     const k = d.teamDel;
@@ -5203,13 +5204,22 @@ function pageTeam(){
   const roster = rlist.length ? `<section class="hcard fan-sec" id="tp-roster"><h2>Roster</h2><div class="tp-roster">${rlist.map(k =>
     `<div class="tp-p"><b>${esc(k)}</b><span><a href="${playerHref(ros[k], n)}">${esc(ros[k])}</a></span></div>`).join('')}</div></section>` : '';
   const btns = [players ? '<button type="button" class="h-btn" data-tp-go="tp-pstats">Player stats</button>' : '', tstats ? '<button type="button" class="h-btn" data-tp-go="tp-tstats">Team stats</button>' : '',
-    roster ? '<button type="button" class="h-btn" data-tp-go="tp-roster">Roster</button>' : ''].join('');
+    roster ? '<button type="button" class="h-btn" data-tp-go="tp-roster">Roster</button>' : '',
+    // a scorer saves this school's boys or girls roster right here (Chuck, 2026-12-15), the same saved team the Teams window keeps
+    sync.user && !document.documentElement.classList.contains('is-embed') ? `<button type="button" class="h-btn" data-tp-roster="${esc(n)}">${findTeam(n, fan.sex) ? 'Edit roster' : 'Add roster'}</button>` : ''].join('');
   const [b1, b2] = teamColors({name:n}), pale = c => colorGap(c, '#FFFFFF') < 12;
   return `<section class="hcard tp-head"><div class="tp-band" aria-hidden="true"><i style="background:${esc(b1)}"></i><i class="${pale(b2) ? 'pale' : ''}" style="background:${esc(b2)}"></i></div><div class="tp-id">${markFor(schoolTeam(n), 72)}<div><h1>${esc(n)}</h1>${sub ? `<p class="tp-sub">${esc(sub)}</p>` : ''}</div></div>${recs}<div class="tp-tools">${picker}</div>
     <div class="tp-links">${btns}<span class="tp-sex">${sexSwitch()}</span></div></section>
     <section class="hcard fan-sec"><h2>${seasonLabel(SEASON)} Schedule</h2>${rows ? `<div class="tbl-wrap"><table class="st"><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<p class="fan-note">${fan.ready ? 'No games yet.' : 'Loading games…'}</p>`}</section>${players}${tstats}${roster}`;
 }
+document.addEventListener('click', e => {
+  const r = e.target.closest && e.target.closest('[data-tp-roster]'); if (!r) return;
+  const n = r.dataset.tpRoster, sex = fan.sex === 'g' ? 'g' : 'b', t = findTeam(n, sex);
+  ui.teamSex = sex; ui.teamFrom = 'tp';
+  if (t){ ui.teamKey = libKey(t.name, sex); ui.teamNew = null; } else { ui.teamKey = ''; ui.teamNew = {name:n, sex}; }
+  openDialog('team');
+});
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-tp-go]'); if (!b) return;
   const el = document.getElementById(b.dataset.tpGo); if (el) el.scrollIntoView({behavior:'smooth', block:'start'});
