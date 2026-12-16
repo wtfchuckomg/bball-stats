@@ -2853,7 +2853,7 @@ function cardSituation(){
   </section>`;
 }
 /* ---------- Offense boxes and Current Trends, in the style of StatBroadcast's ---------- */
-const atTxt = (per, clk) => `${perShort(per, R.ru)}-${clk != null ? mmss(clk).padStart(5, '0') : '--:--'}`;
+const atTxt = (per, clk) => `${perShort(per, R.ru)}-${clk != null ? mmss(clk) : '--:--'}`;
 function offenseFacts(){
   const F = {A:{}, H:{}}, sc = R.scoring;
   let big = {A:0, H:0};
@@ -2872,7 +2872,7 @@ function cardOffense(){
   const box = s => {
     const f = F[s], fg = f.lastFG, p = fg && g.plays[fg.i];
     const rows = [
-      ['Last FG', fg ? `${fg.clk != null ? mmss(fg.clk).padStart(5, '0') : ''} ${(p.how || `${p.v}-pt shot`).toUpperCase()} #${p.n} ${rosterName(s, p.n).toUpperCase()} (${own(s, fg)})` : '-'],
+      ['Last FG', fg ? `${fg.clk != null ? mmss(fg.clk) : ''} ${(p.how || `${p.v}-pt shot`).toUpperCase()} #${p.n} ${rosterName(s, p.n).toUpperCase()} (${own(s, fg)})` : '-'],
       ['Last Lead', f.lastLead ? `${own(s, f.lastLead)} @ ${atTxt(f.lastLead.per, f.lastLead.clk)}` : '- @ -'],
       ['Largest Lead', f.bigLead ? `${f.bigLead.m} @ ${atTxt(f.bigLead.e.per, f.bigLead.e.clk)} (${own(s, f.bigLead.e)})` : '0 @ - (-)'],
       ['Largest Run', `${R.X.bigRun[s]}-0`]];
