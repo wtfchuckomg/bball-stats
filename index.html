@@ -2266,7 +2266,7 @@ function saveSetup(isNew){
   const keptA = rememberTeam(teams.A, Date.now(), set.sex), keptH = rememberTeam(teams.H, Date.now(), set.sex);
   if (keptA || keptH) syncTeams();
   const date = /^\d{4}-\d\d-\d\d$/.test(v('s-date')) ? v('s-date') : ymd(new Date());
-  if (isNew){ g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set, plays:[], clk:{s:set.per * 60, run:false, at:0}}; resetUi(); }
+  if (isNew){ g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set, plays:[], share:true, clk:{s:set.per * 60, run:false, at:0}}; resetUi(); }   // live from the start (Chuck, 2026-12-15)
   else { if (!g.plays.length && set.per !== rulesOf(g).per) g.clk = {s:set.per * 60, run:false, at:0}; Object.assign(g, {teams, set, date}); }
   const fixed = isNew ? [] : ['A', 'H'].flatMap(k => rosterFix(teams[k].name, set.sex, teams[k].roster, g.id));
   save(); closeDialog(); refresh(); toast(isNew ? 'Game started' : fixed.length ? `Setup saved · names updated in ${plural2(new Set(fixed).size, 'other game')}` : 'Setup saved');
@@ -2364,7 +2364,7 @@ function saveBox(id){
   const keptA = rememberTeam({...teams.A, roster:{}}, Date.now(), pickedSex()), keptH = rememberTeam({...teams.H, roster:{}}, Date.now(), pickedSex());
   if (keptA || keptH) syncTeams();
   if (id && db.games[id]){ g = db.games[id]; ['A', 'H'].forEach(k => { if (g.teams[k].starters) teams[k].starters = g.teams[k].starters; }); Object.assign(g, {teams, date, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, box}); }
-  else { g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, plays:[], box, clk:{s:0, run:false, at:0}}; }
+  else { g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, plays:[], box, share:true, clk:{s:0, run:false, at:0}}; }
   resetUi(); save(); closeDialog(); refresh(); toast(id ? 'Box score saved' : 'Game entered from the box score');
 }
 function dlgShare(){
@@ -2410,7 +2410,7 @@ function download(){
 function importText(txt){
   let x; try { x = JSON.parse(txt); } catch (e) { toast('That isn’t a Press Box backup.'); return; }
   if (!x || !x.teams || !Array.isArray(x.plays)){ toast('That backup is missing its teams or plays'); return; }
-  x.id = 'g' + Date.now().toString(36); x.set = x.set || {fmt:'q', per:8, ot:4}; x.clk = x.clk || {s:rulesOf(x).per * 60, run:false, at:0};
+  x.id = 'g' + Date.now().toString(36); x.share = true; x.set = x.set || {fmt:'q', per:8, ot:4}; x.clk = x.clk || {s:rulesOf(x).per * 60, run:false, at:0};
   g = x; resetUi(); save(); closeDialog(); refresh(); toast('Game imported');
 }
 /* ---------- the printed box score (Chuck, 2026-12-08: "replicate it", a DakStats printout):
