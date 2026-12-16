@@ -3670,8 +3670,62 @@ async function startSync(){
 }
 const newestGame = () => Object.values(db.games).filter(x => !x.sample && !x.foreign).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
 
+/* ---------- two people on one game at once (Chuck, 2026-12-15): the admin and the scorer both edit live ----------
+   Each side keeps the last version both agreed on (the base). A save or an arriving copy is merged against it, piece by
+   piece: what only one side changed is kept from that side; where both changed the same thing the admin wins. Plays the
+   scorer adds while the admin works on earlier ones are added after the admin's, so nobody's plays are lost. */
+const sameJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+const noStamp = x => { const o = {...x}; delete o.updated; delete o.foreign; return o; };
+function mergePlays(B, M, T, mineWins){
+  if (sameJ(M, B)) return clone(T); if (sameJ(T, B)) return clone(M);
+  const [W, L] = mineWins ? [M, T] : [T, M];
+  const fromBase = a => a.length >= B.length && sameJ(a.slice(0, B.length), B);
+  return clone(fromBase(L) ? W.concat(L.slice(B.length)) : W);
+}
+function mergeGame(base, mine, theirs, mineWins){
+  const out = clone(noStamp(theirs));
+  // nothing to compare against (a copy from before this): their plays and game stand, my team entries that differ win
+  if (!base){
+    ['A', 'H'].forEach(s => Object.keys(mine.teams[s] || {}).forEach(f => {
+      const m = mine.teams[s][f], t = out.teams[s][f];
+      if (f === 'roster') out.teams[s].roster = {...(t || {}), ...(m || {})};
+      else if (m != null && m !== '' && !(Array.isArray(m) && !m.length) && !sameJ(m, t)) out.teams[s][f] = clone(m);
+    }));
+    return out;
+  }
+  const pick = (b, m, t) => sameJ(m, b) ? t : sameJ(t, b) ? m : mineWins ? m : t;
+  const set = (o, k, v) => { if (v === undefined) delete o[k]; else o[k] = clone(v); };
+  new Set([...Object.keys(mine), ...Object.keys(theirs)]).forEach(k => {
+    if (['plays', 'teams', 'updated', 'foreign'].includes(k)) return;
+    set(out, k, pick(base[k], mine[k], theirs[k]));
+  });
+  out.plays = mergePlays(base.plays || [], mine.plays || [], theirs.plays || [], mineWins);
+  ['A', 'H'].forEach(s => {
+    const b = (base.teams || {})[s] || {}, m = (mine.teams || {})[s] || {}, t = (theirs.teams || {})[s] || {}, o = {};
+    new Set([...Object.keys(m), ...Object.keys(t)]).forEach(f => {
+      if (f !== 'roster') return set(o, f, pick(b[f], m[f], t[f]));
+      const br = b.roster || {}, mr = m.roster || {}, tr = t.roster || {}, r = {};   // the roster number by number
+      new Set([...Object.keys(mr), ...Object.keys(tr)]).forEach(n => set(r, n, pick(br[n], mr[n], tr[n])));
+      o.roster = r;
+    });
+    out.teams[s] = o;
+  });
+  return out;
+}
+// The version of each of my games both this device and the database last agreed on (this session only).
+const syncBase = {};
+// A copy that arrived from elsewhere redraws without taking the scorer out of what they're typing.
+function softRefresh(){
+  const a = document.activeElement, id = a && a.id, s0 = a && a.selectionStart, s1 = a && a.selectionEnd;
+  if (ui.editing != null && ui.editing >= g.plays.length) resetUi();
+  refresh();
+  const b = id && document.getElementById(id);
+  if (b && b !== document.activeElement){ try { b.focus({preventScroll:true}); if (s0 != null) b.setSelectionRange(s0, s1); } catch (e) {} }
+}
 function listen(){
   const {fsM, fsdb} = sync.api;
+  if (isAdmin()) Object.values(db.games).forEach(x => { if (x.foreign) watchForeign(x.id); });
   const q = fsM.query(fsM.collection(fsdb, COLL), fsM.where('owner', '==', sync.user.uid));
   sync.unsub = fsM.onSnapshot(q, snap => {
     let changed = false, current = null;
@@ -3682,12 +3736,23 @@ function listen(){
       if (id === teamsDocId()){ if (d.public !== true) syncTeams(0); return mergeTeams(d.json); }   // the saved-teams library, not a game (shared since 2026-12-15)
       if (d.kind && d.kind !== 'game') return;   // the scorer's profile, not a game
       const lu = local ? local.updated || 0 : -1, ru = d.updated || 0;
+      const base = syncBase[id] ? JSON.parse(syncBase[id]) : null, mineOpen = local && base && !sameJ(noStamp(local), noStamp(base));
       if (ru > lu){
         if (d.deleted){ if (local){ delete db.games[id]; changed = true; if (g && g.id === id) current = 'gone'; } return; }
         let remote; try { remote = JSON.parse(d.json); } catch (e) { return; }
-        db.games[id] = remote; changed = true;
+        // my changes not yet sent are merged into theirs (the admin's win where we both changed the same thing), then sent
+        if (mineOpen){ const m = mergeGame(base, local, remote, false); m.updated = ru + 1; db.games[id] = m; syncPush(m, 0); }
+        else db.games[id] = remote;
+        syncBase[id] = d.json; changed = true;
         if (g && g.id === id) current = 'updated';
-      } else if (local && lu > ru) syncPush(local, 0);
+      } else if (local && lu > ru){
+        // mine is newer by the clock, but if the database moved on from what I last saw, theirs is merged in first
+        if (base && d.json && d.json !== syncBase[id] && !d.deleted){
+          let remote; try { remote = JSON.parse(d.json); } catch (e) { remote = null; }
+          if (remote){ const m = mergeGame(base, local, remote, false); m.updated = lu + 1; db.games[id] = m; syncBase[id] = d.json; changed = true; if (g && g.id === id) current = 'updated'; syncPush(m, 0); return; }
+        }
+        syncPush(local, 0);
+      } else if (local && !syncBase[id] && d.json) syncBase[id] = d.json;
     });
     if (sync.first){
       sync.first = false;
@@ -3699,12 +3764,12 @@ function listen(){
       if (top && g && top.id !== g.id && !ui.pinned && (g.sample || (top.updated || 0) > (g.updated || 0))){ g = top; resetUi(); ui.start = idleGame(g); current = 'opened'; changed = true; }
     }
     if (current === 'updated') g = db.games[g.id];
+    const quiet = current === 'updated';
     if (current === 'gone'){ g = newestGame() || sampleGame(); resetUi(); ui.start = idleGame(g); }
     if (changed){ db.games[g.id] = g; db.cur = g.id; persist(); }
     if (current){
-      if (ui.editing != null && ui.editing >= g.plays.length) resetUi();
-      refresh();
-      toast(current === 'opened' ? 'Your games are synced' : current === 'gone' ? 'That game was deleted on another device' : 'Updated from another device');
+      if (quiet) softRefresh();
+      else { if (ui.editing != null && ui.editing >= g.plays.length) resetUi(); refresh(); toast(current === 'opened' ? 'Your games are synced' : 'That game was deleted on another device'); }
     }
     if (ui.dlg === 'games') dlg().innerHTML = dlgGames();
     if (!sync.pending && !Object.keys(sync.timers).length && !sync.err) sync.state = 'on';
@@ -3720,15 +3785,41 @@ function syncPush(game, delay = 700){
 }
 async function pushNow(id){
   delete sync.timers[id];
-  const game = db.games[id];
+  let game = db.games[id];
   if (!game || !sync.user) return;
-  const {fsM, fsdb} = sync.api;
+  const {fsM, fsdb} = sync.api, ref = fsM.doc(fsdb, COLL, id);
   sync.pending++;
   try {
-    await fsM.setDoc(fsM.doc(fsdb, COLL, id), {owner:sync.user.uid, updated:game.updated || Date.now(), public:!!game.share, kind:'game',
-      title:`${game.teams.A.abbr} at ${game.teams.H.abbr}`, json:JSON.stringify(game)});
+    // a game the admin has edited: what's in the database is read first and merged, so the admin's change isn't sent back over
+    if (game.adminAt && syncBase[id] && fsM.getDocFromServer){
+      try {
+        const snap = await fsM.getDocFromServer(ref), d = snap.exists() ? snap.data() : null;
+        if (d && d.json && d.json !== syncBase[id] && !d.deleted){
+          const m = mergeGame(JSON.parse(syncBase[id]), db.games[id], JSON.parse(d.json), false);
+          m.updated = Math.max(db.games[id].updated || 0, d.updated || 0) + 1;
+          db.games[id] = m; game = m; syncBase[id] = d.json; persist();
+          if (g && g.id === id){ g = m; softRefresh(); }
+        }
+      } catch (e) { /* no signal: send mine as before */ }
+    }
+    const json = JSON.stringify(game);
+    await fsM.setDoc(ref, {owner:sync.user.uid, updated:game.updated || Date.now(), public:!!game.share, kind:'game',
+      title:`${game.teams.A.abbr} at ${game.teams.H.abbr}`, json});
+    syncBase[id] = json;
     sync.err = ''; sync.failed.delete(id);
-  } catch (e) { sync.err = friendlySync(e); sync.failed.add(id); }
+  } catch (e) {
+    // the admin holding a plain copy of someone else's game (it happened 2026-12-15): it becomes an edit of theirs
+    if (String((e && e.code) || '').includes('permission') && isAdmin()){
+      try {
+        const snap = await fsM.getDoc(ref), d = snap.exists() ? snap.data() : null;
+        if (d && d.owner && d.owner !== sync.user.uid){
+          game.foreign = {uid:d.owner, base:0, snap:null}; sync.failed.delete(id); persist();
+          sync.pending--; sync.err = ''; sync.state = sync.pending || Object.keys(sync.timers).length ? 'saving' : 'on'; renderSync(); watchForeign(id); saveForeignGame(game, true); return;
+        }
+      } catch (e2) {}
+    }
+    sync.err = friendlySync(e); sync.failed.add(id);
+  }
   sync.pending--;
   sync.state = sync.err ? 'error' : sync.pending || Object.keys(sync.timers).length ? 'saving' : 'on';
   renderSync();
@@ -3938,8 +4029,8 @@ function adoptGame(id){
   if (!o) return toast('That game isn’t loaded any more');
   let copy; try { copy = soundGame(JSON.parse(JSON.stringify(o.x))); } catch (e) { copy = null; }
   if (!copy) return toast('That game can’t be opened');
-  copy.foreign = {uid:o.owner, base:o.updated || copy.updated || 0};
-  db.games[id] = copy; g = copy; resetUi(); setCurrent(); closeDialog(); refresh();
+  copy.foreign = {uid:o.owner, base:o.updated || copy.updated || 0, snap:JSON.stringify(o.x)};
+  db.games[id] = copy; g = copy; resetUi(); setCurrent(); closeDialog(); refresh(); watchForeign(id);
   toast(`Editing ${scorerName(o.owner)}’s game`);
 }
 async function pushOthersLive(id){
@@ -3970,35 +4061,62 @@ function renderForeign(){
   const f = !ui.viewer && g && g.foreign;
   el.hidden = !f; if (!f) return;
   const saved = (g.updated || 0) <= f.base;
-  el.innerHTML = `<span>Editing <b>${esc(scorerName(f.uid))}</b>’s game. ${ui.confirm === 'foreign' ? 'They’ve saved since your last change, so yours are waiting.' : 'Your changes go live as you make them.'}</span>`
-    + `<button type="button" class="${saved ? 'done' : ''}" data-foreign="save">${ui.confirm === 'foreign' ? 'Save anyway' : saved ? 'Saved' : foreignAuto.busy ? 'Saving…' : 'Save to their game'}</button>`
+  el.innerHTML = `<span>Editing <b>${esc(scorerName(f.uid))}</b>’s game. Your changes go live as you make them, and theirs come in as they make them.</span>`
+    + `<button type="button" class="${saved ? 'done' : ''}" data-foreign="save">${saved ? 'Saved' : foreignAuto.busy ? 'Saving…' : 'Save to their game'}</button>`
     + `<button type="button" class="done" data-foreign="drop">${ui.confirm === 'drop' ? 'Tap again to close' : 'Close their game'}</button>`;
 }
-// The admin's changes save back on their own a moment after each one, so fans see them as they're made. If the scorer
-// has saved since, it stops and asks (Save anyway) instead of writing over their plays.
+// The admin's changes save back on their own a moment after each one, so fans and the scorer see them as they're made.
+// Since 2026-12-15 nothing waits or asks: the scorer's latest is read and merged in first, and the admin wins a conflict.
 var foreignAuto = {t:null, busy:false};
 function autoForeign(game){
-  if (!game.foreign || !isAdmin() || ui.confirm === 'foreign') return;
+  if (!game.foreign || !isAdmin()) return;
   clearTimeout(foreignAuto.t);
-  foreignAuto.t = setTimeout(() => { if (g === game && (game.updated || 0) > game.foreign.base) saveForeign(false, true); }, 800);
+  foreignAuto.t = setTimeout(() => { const x = db.games[game.id]; if (x && x.foreign && (x.updated || 0) > x.foreign.base) saveForeignGame(x, true); }, 800);
 }
-async function saveForeign(force, quiet){
-  const f = g && g.foreign; if (!f) return;
+// The scorer's plays come in while the admin has their game open.
+const foreignWatch = {};
+function watchForeign(id){
+  if (foreignWatch[id] || !sync.api || !isAdmin()) return;
+  const {fsM, fsdb} = sync.api;
+  foreignWatch[id] = fsM.onSnapshot(fsM.doc(fsdb, COLL, id), snap => {
+    const x = db.games[id];
+    if (!x || !x.foreign){ foreignWatch[id](); delete foreignWatch[id]; return; }
+    if (snap.metadata.hasPendingWrites || !snap.exists()) return;
+    const d = snap.data(); if (!d.json || d.deleted || (d.updated || 0) <= x.foreign.base || d.json === x.foreign.snap) return;
+    let remote; try { remote = JSON.parse(d.json); } catch (e) { return; }
+    const base = x.foreign.snap ? JSON.parse(x.foreign.snap) : null, mine = !sameJ(noStamp(x), noStamp(base || remote));
+    const m = mine ? mergeGame(base, x, remote, true) : remote;
+    const left = !sameJ(noStamp(m), noStamp(remote));   // my changes still to send
+    Object.keys(x).forEach(k => { if (k !== 'foreign') delete x[k]; }); Object.assign(x, m);
+    x.foreign.base = d.updated || 0; x.foreign.snap = d.json; x.updated = left ? Math.max(d.updated || 0, Date.now()) + 1 : d.updated || 0;
+    persist(); if (g === x) softRefresh();
+    if (left) autoForeign(x);
+  }, () => {});
+}
+function saveForeign(force, quiet){ if (g && g.foreign) return saveForeignGame(g, quiet); }
+async function saveForeignGame(game, quiet){
+  const f = game.foreign; if (!f) return;
   if (!sync.api || !isAdmin()) return toast('Sign in with the admin account first');
-  const {fsM, fsdb} = sync.api, game = g, ref = fsM.doc(fsdb, COLL, game.id);
+  const {fsM, fsdb} = sync.api, ref = fsM.doc(fsdb, COLL, game.id);
   if (foreignAuto.busy) return autoForeign(game);
   foreignAuto.busy = true; renderForeign();
   try {
     const snap = await fsM.getDoc(ref);
     if (!snap.exists()) return toast('That game is no longer in the database');
     const d = snap.data();
-    if (!force && (d.updated || 0) > f.base){ ui.confirm = 'foreign'; renderForeign(); return toast('They’ve changed this game since you opened it. Save anyway to replace theirs'); }
-    const sent = game.updated || 0, now = Math.max(Date.now(), sent + 1);
-    const out = Object.assign({}, game, {updated:now}); delete out.foreign;
-    await fsM.setDoc(ref, {owner:d.owner, updated:now, public:!!d.public, kind:'game', title:`${out.teams.A.abbr} at ${out.teams.H.abbr}`, json:JSON.stringify(out)});
+    // the scorer saved since: theirs is merged in under mine (mine wins where we both changed the same thing)
+    if (d.json && d.json !== f.snap && !d.deleted){
+      const m = mergeGame(f.snap ? JSON.parse(f.snap) : null, game, JSON.parse(d.json), true);
+      Object.keys(game).forEach(k => { if (k !== 'foreign' && k !== 'updated') delete game[k]; }); Object.assign(game, m);
+      if (g === game) softRefresh();
+    }
+    const sent = game.updated || 0, now = Math.max(Date.now(), sent + 1, (d.updated || 0) + 1);
+    const out = Object.assign({}, game, {updated:now, adminAt:now}); delete out.foreign;
+    const json = JSON.stringify(out);
+    await fsM.setDoc(ref, {owner:d.owner, updated:now, public:!!d.public, kind:'game', title:`${out.teams.A.abbr} at ${out.teams.H.abbr}`, json});
     const changed = (game.updated || 0) !== sent;
-    game.updated = changed ? Math.max(game.updated, now + 1) : now;
-    f.base = now; ui.confirm = null; setCurrent(); renderForeign();
+    game.adminAt = now; game.updated = changed ? Math.max(game.updated, now + 1) : now;
+    f.base = now; f.snap = json; persist(); if (g === game) setCurrent(); renderForeign();
     if (!quiet) toast('Saved to their game');
     if (changed) autoForeign(game);
   } catch (e) { toast(String((e && e.code) || '').includes('permission') ? rulesNote : friendlySync(e) || 'Couldn’t save to their game'); }
@@ -4018,7 +4136,7 @@ document.addEventListener('click', e => {
   if (d.adopt) return adoptGame(d.adopt);
   if (d.golive) return void pushOthersLive(d.golive);
   if (d.odel) return void deleteOthersGame(d.odel);
-  if (d.foreign === 'save') return saveForeign(ui.confirm === 'foreign');
+  if (d.foreign === 'save') return saveForeign(true);
   if (d.foreign === 'drop') return dropForeign();
 });
 </script>
