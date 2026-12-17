@@ -3450,7 +3450,7 @@ function renderView(){
   const pbpCard = () => R.box ? '<section class="card"><div class="card-hd"><h2 class="card-title">Play-by-Play</h2></div><div class="empty">This game was entered from a box score, so there is no play-by-play.</div></section>'
     : `<section class="card"><div class="card-hd"><h2 class="card-title">Play-by-Play</h2></div>${filterPills()}${playsList()}</section>`;
   const V = R.box ? ({gamecast:() => cardLinescore() + viewBoxTab(), box:viewBoxTab, pbp:pbpCard, team:() => cardCmp(true) + cardLinescore()})[ui.tab] || (() => '')
-    : ({gamecast:() => `<div class="gc-top"><div class="gc-obs">${cardOffense()}</div>${cardCmp(false)}</div>` + cardLinescore() + cardTrends() + cardFlow() + cardPbp(), box:viewBoxSplit, pbp:pbpCard, team:() => cardCmp(true) + cardLinescore() + cardFlow()})[ui.tab] || (() => '');
+    : ({gamecast:() => cardTrends() + `<div class="gc-top"><div class="gc-obs">${cardOffense()}</div>${cardCmp(false)}</div>` + cardLinescore() + cardFlow() + cardPbp(), box:viewBoxSplit, pbp:pbpCard, team:() => cardCmp(true) + cardLinescore() + cardFlow()})[ui.tab] || (() => '');
   // Editing a play: the entry box sits right under it in the play-by-play (football's edit in place, 2026-11-05). It is
   // the real #pad, moved: home first, or redrawing #view would throw it away; then into the slot if the play is shown.
   const pad = $('#pad'), gc = $('main.gc'), typing = document.activeElement && document.activeElement.id === 'qk';
