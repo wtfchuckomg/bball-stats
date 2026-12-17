@@ -545,6 +545,16 @@ dialog.ask .dlg-ft .btn{white-space:normal;text-align:center;height:auto;min-hei
 .ob2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .gc-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .gc-obs .ob2{grid-template-columns:1fr}
+/* the two columns end level: whichever side is shorter spreads its rows to fill (Chuck, 2026-12-17) */
+@media (min-width:641px){
+  .gc-top{align-items:stretch}
+  .gc-obs,.gc-obs .ob2{display:flex;flex-direction:column;gap:16px;height:100%}
+  .gc-obs .ob{flex:1;display:flex;flex-direction:column}
+  .gc-obs .ob-rows{flex:1}
+  .gc-obs .ob-row{flex:1}
+  .gc-top > .card{display:flex;flex-direction:column}
+  .gc-top > .card .cmp{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center}
+}
 @media (max-width:640px){.gc-top{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.ob2{grid-template-columns:1fr}}
 .ob{padding:0;overflow:hidden;border-top:6px solid var(--tc)}
