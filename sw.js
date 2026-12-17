@@ -1,10 +1,10 @@
 /* Basketball offline cache, the football site's (fb-stats pb/sw.js) with its own cache names.
-   The upload stamps be2dca220132 with the page's own hash, so every new upload is a new cache.
+   The upload stamps 5fe5d9d01d19 with the page's own hash, so every new upload is a new cache.
 
    The page is one big file. Keep the last good copy of it, and of the season files the pages read, so the
    site opens at a field with no signal. The network is still asked first whenever it can answer quickly:
    a cached app that won't update is worse than a slow one. */
-const VER = 'be2dca220132';
+const VER = '5fe5d9d01d19';
 const SHELL = 'bb-shell-' + VER, DATA = 'bb-data-' + VER;
 const NET_MS = 3000;                 // how long to wait for the network before reaching for the cache
 

@@ -2806,7 +2806,9 @@ document.addEventListener('click', e => {
   if (d.sexpick){
     b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     // the schools typed so far: their saved boys or girls roster now (an empty roster box only)
-    ['A', 'H'].forEach(k => { const n = $(`#s-${k}-name`); if (n && n.value.trim()) n.dispatchEvent(new Event('input', {bubbles:true})); });
+    // a roster filled from the other side's saved team (and not changed since) gives way to this one's
+    ['A', 'H'].forEach(k => { const n = $(`#s-${k}-name`); if (!n || !n.value.trim()) return;
+      n.dataset.quiet = '1'; n.dispatchEvent(new Event('input', {bubbles:true})); delete n.dataset.quiet; });
     return;
   }
   if (d.track){ $('#s-track').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); return; }
@@ -4350,13 +4352,16 @@ document.addEventListener('click', e => {
   if ('teamSave' in d) return saveTeamDialog(d.teamSave);
   if (d.useroster){
     const s = d.useroster, t = findTeam($(`#s-${s}-name`).value, pickedSex()) || findShared($(`#s-${s}-name`).value, pickedSex());
-    if (t){ $(`#s-${s}-roster`).value = rosterToText(t.roster); $(`#s-${s}-lib`).textContent = 'Using the saved roster.'; }
+    if (t){ const rb = $(`#s-${s}-roster`); rb.value = rb.dataset.auto = rosterToText(t.roster); $(`#s-${s}-lib`).textContent = 'Using the saved roster.'; }
   }
 });
 // Typing a saved school's name in Setup fills its mascot, short name, color and (if the box is empty) roster.
 document.addEventListener('input', e => {
   const el = e.target; if (!el.id || !/^s-[AH]-name$/.test(el.id)) return;
   const s = el.id[2], t = findTeam(el.value, pickedSex()) || findShared(el.value, pickedSex()), hint = $(`#s-${s}-lib`);
+  // a roster this box filled in itself, untouched since, is swapped for the new school's or the other boys/girls side's
+  const rbox = $(`#s-${s}-roster`), auto = rbox && rbox.dataset.auto != null && rbox.value === rbox.dataset.auto;
+  if (auto){ rbox.value = ''; delete rbox.dataset.auto; }
   // the school's mascot and letters, saved or default; letters the other school already has are left to the tracker
   const mas = $(`#s-${s}-mascot`), keyIn = $(`#s-${s}-key`), oth = $(`#s-${s === 'A' ? 'H' : 'A'}-key`);
   const lt = (t && t.key) || schoolLetters(el.value);
@@ -4369,7 +4374,7 @@ document.addEventListener('input', e => {
   if (!sc){ $(`#s-${s}-color`).value = t.color || '#1F4E9C'; if (t.color2 && c2) c2.value = t.color2; }
   const box = $(`#s-${s}-roster`), n = Object.keys(t.roster || {}).length;
   if (!n) hint.textContent = 'Filled from saved teams.';
-  else if (!box.value.trim()){ box.value = rosterToText(t.roster); hint.textContent = `Filled from saved teams: ${plural2(n, 'player')}.`; }
+  else if (!box.value.trim()){ box.value = box.dataset.auto = rosterToText(t.roster); hint.textContent = `Filled from saved teams: ${plural2(n, 'player')}.`; }
   else hint.innerHTML = `Saved roster has ${plural2(n, 'player')}. <button type="button" class="linkbtn" data-useroster="${s}">Use it</button>`;
 });
 </script>
