@@ -543,6 +543,9 @@ dialog.ask .dlg-ft .btn{white-space:normal;text-align:center;height:auto;min-hei
 
 /* Offense boxes and Current Trends, in the style of StatBroadcast's */
 .ob2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.gc-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.gc-obs .ob2{grid-template-columns:1fr}
+@media (max-width:640px){.gc-top{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.ob2{grid-template-columns:1fr}}
 .ob{padding:0;overflow:hidden;border-top:6px solid var(--tc)}
 .ob-hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
@@ -2770,7 +2773,7 @@ function deletePlay(i){
 document.addEventListener('click', e => {
   const b = e.target.closest('button, a[data-tab]'); if (!b) return;
   const d = b.dataset;
-  if (d.tab){ ui.tab = d.tab; tabAddress(true); renderView(); if (b.classList.contains('linkbtn2')) window.scrollTo({top:0, behavior:'smooth'}); return; }
+  if (d.tab){ ui.tab = d.tab; tabAddress(true); renderView(); renderRail(); if (b.classList.contains('linkbtn2')) window.scrollTo({top:0, behavior:'smooth'}); return; }
   if (d.pbp){ ui.pbp = d.pbp; renderView(); return; }
   if (d.bxs){ ui.bxs = d.bxs; renderView(); return; }
   if (d.bxall){ ui.bxAll = !ui.bxAll; document.querySelectorAll('table.st.box').forEach(t => t.classList.toggle('all', ui.bxAll)); document.querySelectorAll('.bx-all').forEach(x => x.setAttribute('aria-checked', ui.bxAll)); return; }
@@ -3437,7 +3440,8 @@ function cardLeaders(){
 }
 function renderRail(){
   const el = $('#rail'); if (!el || !g || !R) return;
-  el.innerHTML = cardLeaders() + cardCmp(false) + (wpShow(g) ? cardWinProb() : '');
+  // on the Gamecast, Team Stats sits in the middle column next to the offense cards (Chuck's layout, 2026-12-17)
+  el.innerHTML = cardLeaders() + (ui.tab === 'gamecast' && !R.box ? '' : cardCmp(false)) + (wpShow(g) ? cardWinProb() : '');
   wpBind();
 }
 function renderView(){
@@ -3446,7 +3450,7 @@ function renderView(){
   const pbpCard = () => R.box ? '<section class="card"><div class="card-hd"><h2 class="card-title">Play-by-Play</h2></div><div class="empty">This game was entered from a box score, so there is no play-by-play.</div></section>'
     : `<section class="card"><div class="card-hd"><h2 class="card-title">Play-by-Play</h2></div>${filterPills()}${playsList()}</section>`;
   const V = R.box ? ({gamecast:() => cardLinescore() + viewBoxTab(), box:viewBoxTab, pbp:pbpCard, team:() => cardCmp(true) + cardLinescore()})[ui.tab] || (() => '')
-    : ({gamecast:() => cardOffense() + cardTrends() + cardLinescore() + cardFlow() + cardPbp(), box:viewBoxSplit, pbp:pbpCard, team:() => cardCmp(true) + cardLinescore() + cardFlow()})[ui.tab] || (() => '');
+    : ({gamecast:() => `<div class="gc-top"><div class="gc-obs">${cardOffense()}</div>${cardCmp(false)}</div>` + cardLinescore() + cardTrends() + cardFlow() + cardPbp(), box:viewBoxSplit, pbp:pbpCard, team:() => cardCmp(true) + cardLinescore() + cardFlow()})[ui.tab] || (() => '');
   // Editing a play: the entry box sits right under it in the play-by-play (football's edit in place, 2026-11-05). It is
   // the real #pad, moved: home first, or redrawing #view would throw it away; then into the slot if the play is shown.
   const pad = $('#pad'), gc = $('main.gc'), typing = document.activeElement && document.activeElement.id === 'qk';
