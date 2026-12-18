@@ -1290,6 +1290,7 @@ function replay(g, upto = g.plays.length){
       }
       case 'note': e.text = p.text || 'Note'; break;
       case 'endq': {
+        e.clk = 0;   // a period ends with the clock at 0:00 (Chuck, 2026-12-17)
         const tied = st.score.A === st.score.H;
         e.text = `End of the ${perLong(st.per, ru)}`;
         if (st.per >= ru.n && !tied){ st.final = true; e.text = st.per > ru.n ? 'End of overtime, final' : 'End of regulation, final'; }
@@ -1307,7 +1308,7 @@ function replay(g, upto = g.plays.length){
         }
         break;
       }
-      case 'final': st.final = true; e.text = 'Final'; break;
+      case 'final': st.final = true; e.text = 'Final'; if (p.clk == null) e.clk = 0; break;
       default: e.text = 'Play';
     }
     if (!['endq', 'tmo', 'note', 'arrow', 'final'].includes(p.t)) st.periodStart = false;
