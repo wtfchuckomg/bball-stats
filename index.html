@@ -472,7 +472,7 @@ input.st-clock{width:72px;text-align:center;border:1px solid var(--line);border-
   .gc-rail{grid-area:rail}
 }
 body.starting .strip,body.starting .gtabs,body.starting main.gc,body.starting .sample{display:none!important}
-body.starting #sharebtn,body.starting .navtools [data-open="setup"],body.starting .navtools [data-open="export"]{display:none}
+.navtools .abtn.adminonly{display:none}body.is-admin .navtools .abtn.adminonly{display:inline-block}
 
 /* ---------- cards ---------- */
 .card{background:var(--card);border-radius:10px;box-shadow:var(--shadow);padding:16px}
@@ -993,6 +993,7 @@ body.viewer .pl:hover{background:none}
         <button class="abtn" data-open="share" id="sharebtn">Share</button>
         <button class="abtn" data-open="games">Games</button>
         <button class="abtn" data-open="teams">Teams</button>
+        <button class="abtn adminonly" data-open="others">All Games</button>
         <button class="abtn" data-open="setup">Setup</button>
         <button class="abtn" data-open="export">Export</button>
       </div>
@@ -2831,6 +2832,7 @@ document.addEventListener('click', e => {
   if (d.filter || d.freset) return;   // the play-by-play filters, handled with the views
   if ('print' in d) return printPick(d.print, b);   // anyone: the game page's Print (a menu: stat sheet or the book)
   if (ui.viewer) return;
+  if (d.open && ['share', 'setup', 'export'].includes(d.open)) return openBar(d.open);
   if (d.open){ if (d.open === 'new' && g.sample && !ui.start){ /* fine */ } return openDialog(d.open); }
   if (d.qkey) return insertKey(d.qkey);
   if (b.id === 'qrec') return recordQuick();
@@ -3989,7 +3991,16 @@ function friendlySync(e){
   if (code.includes('cancelled') || code.includes('popup-closed')) return '';
   return e?.message || 'Something went wrong with sync.';
 }
+// the bar's game tools with no real game open (the start screen's demo game): Setup starts one, Share and Export ask for one
+function openBar(k){
+  if (['share', 'setup', 'export'].includes(k) && (!g || g.sample)){
+    if (k === 'setup') return openDialog('new');
+    toast('Open or start a game first'); return openDialog('games');
+  }
+  return openDialog(k);
+}
 function renderSync(){
+  document.body.classList.toggle('is-admin', isAdmin());
   const el = $('#sync'); if (!el) return;
   let s = sync.state;
   if (s === 'off'){ el.innerHTML = ''; return; }
@@ -5556,15 +5567,16 @@ async function scorerTools(appM, app){
   if (!scorerDevice() || EMBEDDED) return;
   document.body.classList.add('scorer');
   const box = document.querySelector('.navtools .abtns'), syncEl = $('#sync');
-  // the same buttons as the tracker with no game open (Chuck, 2026-12-18: "these should be the same at all times")
-  const links = () => [['games', 'Games'], ['teams', 'Teams']].map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
+  // the same buttons on every page, the tracker's included (Chuck, 2026-12-18: "these should be the same at all times")
+  const links = admin => [['share', 'Share'], ['games', 'Games'], ['teams', 'Teams'], ...(admin ? [['others', 'All Games']] : []), ['setup', 'Setup'], ['export', 'Export']]
+    .map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
   if (box) box.innerHTML = links(false);
   try {
     const {authM, auth} = await appAuth(app);
     authM.onAuthStateChanged(auth, user => {
       if (syncEl) syncEl.innerHTML = user ? `<a class="abtn syncbtn ok" href="./" title="Signed in as ${esc(user.email || '')}"><i></i>Synced</a>`
         : `<a class="abtn syncbtn" href="./?open=games"><i></i>Sign in to sync</a>`;
-      if (box) box.innerHTML = links();
+      if (box) box.innerHTML = links(!!user && user.uid === ADMIN_UID);
       document.body.classList.toggle('is-admin', !!user && user.uid === ADMIN_UID);
     });
   } catch (e) {}
@@ -6035,7 +6047,7 @@ else {
   if (['games', 'teams', 'setup', 'share', 'export', 'others'].includes(OPEN)){
     history.replaceState(null, '', location.pathname);
     let tries = 0;
-    const go = () => { if (OPEN === 'others' && !sync.user && tries++ < 30) return setTimeout(go, 500); openDialog(OPEN); };
+    const go = () => { if (OPEN === 'others' && !sync.user && tries++ < 30) return setTimeout(go, 500); openBar(OPEN); };
     setTimeout(go, 50);
   }
   if (!g){ g = sampleGame(); db.games.sample = g; }
