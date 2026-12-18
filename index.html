@@ -353,6 +353,7 @@ table.st.stand th.grp{text-align:center;border-bottom:0;color:var(--ink-2)}
 .abtn{background:none;border:0;border-radius:6px;color:#FFFFFF;padding:9px 9px;font:600 14px/1 var(--sans);white-space:nowrap}
 .abtn:hover{background:rgba(255,255,255,.12)}
 a.abtn{display:inline-block;text-decoration:none}
+a.abtn.syncbtn{display:inline-flex}
 .abtn.live,.syncbtn{display:inline-flex;align-items:center;gap:7px}
 .syncbtn i,.abtn.live i,.livebadge i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--top-muted)}
 .syncbtn.ok i{background:#3DBE6E}
@@ -5455,7 +5456,7 @@ function stripCard(G0){
 }
 function renderStrip(){
   const box = $('#scores'); if (!box || EMBEDDED) return;
-  const sc = stripScope(), sex = fan.on ? fan.sex : (g && !g.sample ? sexOf(g) : fan.sex);
+  const sc = stripScope(), sex = fan.on || ui.start || !g || g.sample ? fan.sex : sexOf(g);   // the start screen: the same boys/girls as the fan pages
   const G = fan.ready ? gamesFor(sc, sex) : [];
   if (!G.length){ box.hidden = true; return; }
   const days = [...new Set(G.map(x => x.day))].sort(), day = fan.day && days.includes(fan.day) ? fan.day : defaultDay(G);
@@ -5555,15 +5556,15 @@ async function scorerTools(appM, app){
   if (!scorerDevice() || EMBEDDED) return;
   document.body.classList.add('scorer');
   const box = document.querySelector('.navtools .abtns'), syncEl = $('#sync');
-  const links = admin => [['share', 'Share'], ['games', 'Games'], ['teams', 'Teams'], ...(admin ? [['others', 'All Games']] : []), ['setup', 'Setup'], ['export', 'Export']]
-    .map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
+  // the same buttons as the tracker with no game open (Chuck, 2026-12-18: "these should be the same at all times")
+  const links = () => [['games', 'Games'], ['teams', 'Teams']].map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
   if (box) box.innerHTML = links(false);
   try {
     const {authM, auth} = await appAuth(app);
     authM.onAuthStateChanged(auth, user => {
       if (syncEl) syncEl.innerHTML = user ? `<a class="abtn syncbtn ok" href="./" title="Signed in as ${esc(user.email || '')}"><i></i>Synced</a>`
         : `<a class="abtn syncbtn" href="./?open=games"><i></i>Sign in to sync</a>`;
-      if (box) box.innerHTML = links(!!user && user.uid === ADMIN_UID);
+      if (box) box.innerHTML = links();
       document.body.classList.toggle('is-admin', !!user && user.uid === ADMIN_UID);
     });
   } catch (e) {}
