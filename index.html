@@ -825,7 +825,7 @@ dialog.fallback[open]{display:block;position:fixed;top:50%;left:50%;transform:tr
 .gitem .meta{font-size:12.5px;color:var(--muted)}
 .gitem .acts{display:flex;gap:6px}
 /* the Teams window: every school, boys or girls */
-.tm-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:6px}
+.tm-top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:center;margin-bottom:6px}
 .tm-top .seg{flex-wrap:nowrap}
 .tm-row{grid-template-columns:28px minmax(0,1fr) auto}
 .tm-row .tlogo,.tm-row .tmono{display:block}
@@ -2755,7 +2755,9 @@ function refresh(){
   const sb = $('#sharebtn');
   if (sb){ sb.classList.toggle('live', !!g.share); sb.innerHTML = g.share ? '<i></i>Live' : 'Share'; }
   renderBoard(); renderPad(); renderView(); renderRail(); renderLive(); loadLogos(); renderStart(); renderForeign(); renderStrip();
-  document.title = `${g.teams.A.abbr} ${R.st.score.A}, ${g.teams.H.abbr} ${R.st.score.H} · ${SEX_NAME[sexOf(g)]} Basketball · Kansas Media Stats`;
+  // the start screen or the demo game: the tracker's own name, never the demo's score (Chuck, 2026-12-18)
+  document.title = ui.start || g.sample ? 'Game Tracker · Kansas Media Stats Basketball'
+    : `${g.teams.A.abbr} ${R.st.score.A}, ${g.teams.H.abbr} ${R.st.score.H} · ${SEX_NAME[sexOf(g)]} Basketball · Kansas Media Stats`;
 }
 let toastT;
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1700); }
@@ -4356,31 +4358,34 @@ function mergeTeams(json){
 // The Teams window (Chuck, 2026-12-06): every Kansas school, boys and girls kept apart, so anyone can save a roster
 // for any of them before the game. Schools saved under another spelling sit in that school's row; made-up ones follow.
 const teamSex = () => ui.teamSex === 'g' ? 'g' : 'b';
-function teamRowsFor(sex){
-  const rows = {}, extra = [];
-  Object.keys(SCHOOLS).forEach(n => { rows[n] = {name:n, s0:SCHOOLS[n], saved:null}; });
-  savedTeams().filter(t => (t.sex === 'g' ? 'g' : 'b') === sex).forEach(t => {
-    const n = SCHOOLS[t.name] ? t.name : schoolOf(t.name);
-    if (n && rows[n]){ if (!rows[n].saved || (t.updated || 0) > (rows[n].saved.updated || 0)) rows[n].saved = t; }
-    else extra.push({name:t.name, s0:{}, saved:t});
+// One row per school, boys and girls together (Chuck, 2026-12-18: the list's Boys/Girls switch was a step too many);
+// the Roster window has the switch and flips between the two saved rosters.
+function teamRowsFor(){
+  const rows = {}, side = t => t.sex === 'g' ? 'g' : 'b';
+  Object.keys(SCHOOLS).forEach(n => { rows[n] = {name:n, s0:SCHOOLS[n], saved:{}}; });
+  savedTeams().forEach(t => {
+    const n = SCHOOLS[t.name] ? t.name : schoolOf(t.name), k = n && rows[n] ? n : '~' + teamKey(t.name);
+    const r = rows[k] || (rows[k] = {name:t.name, s0:{}, saved:{}});
+    if (!r.saved[side(t)] || (t.updated || 0) > (r.saved[side(t)].updated || 0)) r.saved[side(t)] = t;
   });
-  return [...Object.values(rows), ...extra].sort((a, b) => a.name.localeCompare(b.name));
+  return Object.values(rows).sort((a, b) => a.name.localeCompare(b.name));
 }
-function teamRow(r, sex){
-  const t = r.saved, k = t ? libKey(t.name, sex) : '', n = t ? Object.keys(t.roster || {}).length : 0;
+function teamRow(r){
+  const B = r.saved.b, G = r.saved.g, t = B || G, cnt = x => Object.keys((x && x.roster) || {}).length;
   const mark = markFor(Object.assign(schoolTeam(r.name), t ? {abbr:t.abbr || undefined, ...(schoolColors(r.name) ? {} : {color:t.color})} : {}), 28).replace('<img ', '<img loading="lazy" ');
-  const lt = (t && t.key) || schoolLetters(r.name), mas = (t && t.mascot) || schoolMascot(r.name);
-  const meta = [mas, r.s0.cls, r.s0.city, t ? plural2(n, 'player') : ''].filter(Boolean).map(esc).join(' · ');
-  const q = logoSlug([r.name, t && t.name, r.s0.city, r.s0.league].filter(Boolean).join(' '));
+  const lt = (t && t.key) || schoolLetters(r.name), mas = (B && B.mascot) || schoolMascot(r.name) || (G && G.mascot);
+  const meta = [mas, r.s0.cls, r.s0.city, B ? `Boys ${cnt(B)}` : '', G ? `Girls ${cnt(G)}` : ''].filter(Boolean).map(esc).join(' · ');
+  const q = logoSlug([r.name, B && B.name, G && G.name, r.s0.city, r.s0.league].filter(Boolean).join(' '));
+  // opens on the side used last, else the side that has a roster
+  const sex = r.saved[teamSex()] || !t ? teamSex() : (B ? 'b' : 'g');
   return `<div class="gitem tm-row" data-tmq="${esc(q)}">${mark}<div><b>${esc(r.name)}</b>${lt ? `<code class="tm-key">${esc(lt)}</code>` : ''}<div class="meta">${meta}</div></div>
-    <div class="acts">${t ? `<button class="btn small" data-team-edit="${esc(k)}">Roster</button><button class="btn small danger" data-team-del="${esc(k)}">${ui.confirm === 't:' + k ? 'Tap again' : 'Delete'}</button>`
-      : `<button class="btn small" data-team-new="${esc(r.name)}">Add roster</button>`}</div></div>`;
+    <div class="acts"><button class="btn small" data-team-open="${esc(r.name)}" data-sex="${sex}">${t ? 'Roster' : 'Add roster'}</button></div></div>`;
 }
 function dlgTeams(){
-  const sex = teamSex(), rows = teamRowsFor(sex);
-  return `${dlgHead('Teams')}<div class="dlg-bd"><div class="tm-top"><div class="seg" id="tm-sex">${['b', 'g'].map(k => `<button type="button" data-tmsex="${k}" aria-pressed="${sex === k}">${SEX_NAME[k]}</button>`).join('')}</div>
+  const rows = teamRowsFor();
+  return `${dlgHead('Teams')}<div class="dlg-bd"><div class="tm-top">
       <input class="inp" id="tm-q" type="search" autocomplete="off" placeholder="Find a school" value="${esc(ui.teamQ || '')}"></div>
-    <div class="glist" id="tm-list">${rows.map(r => teamRow(r, sex)).join('')}</div><div class="tm-none" id="tm-none" hidden>No school by that name.</div>
+    <div class="glist" id="tm-list">${rows.map(teamRow).join('')}</div><div class="tm-none" id="tm-none" hidden>No school by that name.</div>
     <div class="line"><button class="btn small" data-team-edit="">Add a school</button></div></div>
     <div class="dlg-ft"><button type="button" class="btn" data-open="games">Games</button><button type="button" class="btn primary" data-close>Done</button></div>`;
 }
@@ -4395,7 +4400,8 @@ document.addEventListener('input', e => { if (e.target.id === 'tm-q'){ ui.teamQ 
 function dlgTeam(key){
   const lt = key && teamLib()[key], nw = !key && ui.teamNew, lg = nw && (logoLib.list || []).find(x => x.name === (SCHOOLS[nw.name] || {}).logo || x.name === nw.name);
   const t = (lt && !lt.deleted && lt) || (nw ? {name:nw.name, sex:nw.sex, mascot:schoolMascot(nw.name) || (lg && lg.mascot) || '', abbr:'', key:schoolLetters(nw.name), color:'#1F4E9C', roster:nw.roster || {}} : {name:'', sex:teamSex(), mascot:'', abbr:'', color:'#1F4E9C', roster:{}});
-  return `${dlgHead(key ? 'Edit team' : 'Add a team')}<div class="dlg-bd"><div class="grp">${sexSeg(t.sex === 'g' ? 'g' : 'b', 't-sex')}<div class="teamset k5">
+  ui.teamShown = rosterToText(t.roster);
+  return `${dlgHead(key || nw ? (t.name || 'Edit team') : 'Add a team')}<div class="dlg-bd"><div class="grp">${sexSeg(t.sex === 'g' ? 'g' : 'b', 't-sex')}<div class="teamset k5">
       <div class="fld"><label class="eyebrow" for="t-name">School</label>${schoolPicker('t-name', t.name, 'School name')}</div>
       <div class="fld"><label class="eyebrow" for="t-mascot">Mascot</label><input class="inp" id="t-mascot" value="${esc(t.mascot || '')}" placeholder="e.g. Bulldogs"></div>
       <div class="fld"><label class="eyebrow" for="t-abbr">Short</label><input class="inp" id="t-abbr" maxlength="5" value="${esc(t.abbr || '')}"></div>
@@ -4403,7 +4409,14 @@ function dlgTeam(key){
       <div class="fld"><label class="eyebrow" for="t-color">Color</label><input type="color" id="t-color" value="${esc(t.color || '#1F4E9C')}"></div></div>
     <div class="fld"><label class="eyebrow" for="t-roster">Roster · one player per line, number then name</label>
       <textarea class="inp" id="t-roster" rows="10" placeholder="3 Cole Brandt&#10;12 Mason Ortiz">${esc(rosterToText(t.roster))}</textarea></div></div></div>
-    <div class="dlg-ft">${ui.teamFrom === 'tp' ? '<button type="button" class="btn" data-close>Cancel</button>' : '<button type="button" class="btn" data-open="teams">Back</button>'}<button type="button" class="btn primary" data-team-save="${esc(key || '')}">Save team</button></div>`;
+    <div class="dlg-ft">${ui.teamFrom === 'tp' ? '<button type="button" class="btn" data-close>Cancel</button>' : '<button type="button" class="btn" data-open="teams">Back</button>'}<button type="button" class="btn danger" data-team-rm="${esc(key || '')}"${key ? '' : ' hidden'}>Delete</button><button type="button" class="btn primary" data-team-save="${esc(key || '')}">Save team</button></div>`;
+}
+function openTeamSide(name, sex){
+  sex = sex === 'g' ? 'g' : 'b'; ui.teamSex = sex;
+  const t = findTeam(name, sex);
+  if (t){ ui.teamKey = libKey(t.name, sex); ui.teamNew = null; }
+  else { ui.teamKey = ''; const sh = findShared(name, sex); ui.teamNew = {name, sex, roster:sh ? sh.roster : {}}; }
+  return openDialog('team');
 }
 function saveTeamDialog(oldKey){
   if (!schoolsSettled(['t-name'], () => saveTeamDialog(oldKey))) return;
@@ -4423,6 +4436,28 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button'); if (!b || (ui.viewer && !(ui.teamFrom === 'tp' && ui.dlg === 'team'))) return;
   const d = b.dataset;
   if ('teamEdit' in d){ ui.teamKey = d.teamEdit; ui.teamNew = null; ui.teamFrom = null; return openDialog('team'); }
+  if (d.teamOpen){ ui.teamFrom = null; return openTeamSide(d.teamOpen, d.sex); }
+  // the Roster window's Boys/Girls switch: that side's saved roster, unless the box was typed in
+  if (d.sexpick && b.closest('#t-sex')){
+    b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const name = $('#t-name').value.trim(), sex = d.sexpick, mine = name && findTeam(name, sex), save = $('[data-team-save]'), rm = $('[data-team-rm]');
+    const k = mine ? libKey(mine.name, sex) : '';
+    save.dataset.teamSave = k; rm.dataset.teamRm = k; rm.hidden = !k; rm.textContent = 'Delete';
+    ui.teamSex = sex;
+    if ($('#t-roster').value.trim() !== (ui.teamShown || '').trim()) return toast(`Your roster will save as ${SEX_NAME[sex]}`);
+    const t = mine || (name && findShared(name, sex)) || {};
+    if (t.name || mine){ $('#t-mascot').value = t.mascot || ''; $('#t-abbr').value = t.abbr || ''; if (t.key) $('#t-key').value = t.key; if (t.color) $('#t-color').value = t.color; }
+    else if (name) $('#t-mascot').value = schoolMascot(name) || $('#t-mascot').value;
+    $('#t-roster').value = ui.teamShown = rosterToText(t.roster || {});
+    return;
+  }
+  if ('teamRm' in d){
+    const k = d.teamRm; if (!k) return;
+    if (b.textContent !== 'Tap again'){ b.textContent = 'Tap again'; return; }
+    forgetTeam(k); persist(); syncTeams();
+    if (ui.teamFrom === 'tp'){ ui.teamFrom = null; closeDialog(); renderFan(); } else { openDialog('teams'); filterTeams(); }
+    return toast('Roster removed');
+  }
   if (d.teamNew){ ui.teamKey = ''; ui.teamFrom = null; ui.teamNew = {name:d.teamNew, sex:teamSex()}; return openDialog('team'); }
   if (d.tmsex){ ui.teamSex = d.tmsex; ui.confirm = null; return redrawTeams(); }
   if (d.teamDel){
