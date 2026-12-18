@@ -889,6 +889,10 @@ body.viewer .pl:hover{background:none}
   @page{size:letter;margin:.6in .55in}
 }
 .gtab-print{margin-left:auto}
+#printmenu{position:fixed;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);padding:4px 0;min-width:150px}
+#printmenu button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 16px;font:500 14px/1.2 var(--sans);color:var(--ink-2);cursor:pointer}
+#printmenu button:hover,#printmenu button:focus-visible{background:var(--line)}
+@media print{#printmenu{display:none!important}}
 #printsheet{display:none;font:8pt/1.22 Verdana,Geneva,Tahoma,sans-serif;color:#000;background:#fff;
   -webkit-print-color-adjust:exact;print-color-adjust:exact}
 #printsheet *{color:#000}
@@ -2444,7 +2448,7 @@ function dlgExport(){
     <div class="grp"><h3>Excel workbook</h3><p class="hint">Line score, scoring plays, both box scores, team stats and the full play-by-play, one sheet each.</p>
       <div class="line">${framed ? '<span class="hint">Excel downloads work on your own site.</span>' : '<button class="btn small primary" data-xlsx>Download Excel file</button>'}</div></div>
     <div class="grp"><h3>Box score and play-by-play</h3><textarea class="inp num" id="x-txt" rows="8" readonly style="font:13px/1.35 var(--mono)">${esc(summaryText())}</textarea>
-      <div class="line"><button class="btn small" data-copy="x-txt">Copy text</button><button class="btn small" data-print>Print</button></div></div>
+      <div class="line"><button class="btn small" data-copy="x-txt">Copy text</button><button class="btn small" data-print="sheet">Print stat sheet</button><button class="btn small" data-print="book">Print full book</button></div></div>
     <div class="grp"><h3>Back up this game</h3><p class="hint">A backup restores the game on any device through Import below.</p>
       <div class="line">${framed ? '' : '<button class="btn small" data-download>Download backup</button>'}<button class="btn small" data-copy="x-json">Copy backup text</button></div>
       <textarea class="inp" id="x-json" rows="3" readonly hidden>${esc(JSON.stringify(g))}</textarea></div>
@@ -2634,12 +2638,30 @@ function psPbp(){
   }
   return h ? `<section class="ps-page">${h}</tbody></table></section>` : '';
 }
-function printSheet(){ return psHeader() + psBox('A') + psBox('H') + psPbp(); }
-function printAll(){
+// "stat sheet" = page 1, the box scores; the "book" adds the play-by-play (Chuck, 2026-12-17)
+function printSheet(what){ return psHeader() + psBox('A') + psBox('H') + (what === 'sheet' ? '' : psPbp()); }
+const hasBook = () => !R.box && R.log.length > 0;
+function closePrintMenu(){ const m = document.getElementById('printmenu'); if (m) m.remove(); }
+function printMenu(btn){
+  if (document.getElementById('printmenu')) return closePrintMenu();
+  if (!hasBook()) return printAll('sheet');
+  const r = btn.getBoundingClientRect(), m = document.createElement('div');
+  m.id = 'printmenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = '<button type="button" role="menuitem" data-print="sheet">Stat sheet</button><button type="button" role="menuitem" data-print="book">Full book</button>';
+  document.body.appendChild(m);
+  m.style.top = `${r.bottom + 4}px`;
+  m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`;
+}
+document.addEventListener('click', e => { const m = document.getElementById('printmenu'); if (m && !m.contains(e.target) && !e.target.closest('[data-print=""]')) closePrintMenu(); }, true);
+addEventListener('scroll', closePrintMenu, {passive:true});
+addEventListener('keydown', e => { if (e.key === 'Escape') closePrintMenu(); });
+function printPick(v, btn){ return v ? printAll(v) : printMenu(btn); }
+function printAll(what){
+  closePrintMenu();
   closeDialog();
   let el = document.getElementById('printsheet');
   if (!el){ el = document.createElement('div'); el.id = 'printsheet'; document.body.appendChild(el); }
-  el.innerHTML = printSheet(); document.body.classList.add('printing');
+  el.innerHTML = printSheet(what); document.body.classList.add('printing');
   // a phone's print dialog doesn't block, so the sheet comes down when printing is over
   window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); el.innerHTML = ''; }, {once:true});
   window.print();
@@ -2804,7 +2826,7 @@ document.addEventListener('click', e => {
   if (d.rp) return rpAct(d.rp);   // anyone: the Gamecast's Replay
   if ('close' in d) return closeDialog();
   if (d.filter || d.freset) return;   // the play-by-play filters, handled with the views
-  if ('print' in d) return printAll();   // anyone: the game page's Print
+  if ('print' in d) return printPick(d.print, b);   // anyone: the game page's Print (a menu: stat sheet or the book)
   if (ui.viewer) return;
   if (d.open){ if (d.open === 'new' && g.sample && !ui.start){ /* fine */ } return openDialog(d.open); }
   if (d.qkey) return insertKey(d.qkey);
@@ -2851,7 +2873,7 @@ document.addEventListener('click', e => {
   if (d.copy) return copyFrom(d.copy);
   if ('download' in d) return download();
   if ('xlsx' in d) return downloadXlsx();
-  if ('print' in d) return printAll();
+  if ('print' in d) return printPick(d.print, b);
   if ('import' in d) return importText($('#x-imp').value);
   if (d.share){ g.share = d.share === 'on'; save(); refresh(); dlg().innerHTML = dlgShare(); return toast(g.share ? 'Live link is on' : 'Live link is off'); }
   if ('signin' in d) return signIn();
