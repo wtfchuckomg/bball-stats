@@ -455,13 +455,20 @@ input.st-clock{width:72px;text-align:center;border:1px solid var(--line);border-
 
 /* ---------- layout ---------- */
 .gc{max-width:1280px;margin:0 auto;padding:16px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr) 390px;
-  grid-template-areas:"view pad" "view rail";gap:0 16px;align-items:start;grid-template-rows:auto 1fr}
-.gc > #pad{grid-area:pad;margin-bottom:16px}
+  grid-template-areas:"view side";gap:0 16px;align-items:start}
+/* the right column: the entry box (scorers) over the leaders. It runs the full height of the page, so the entry
+   box can stay on screen while the scorer scrolls the gamecast (Chuck, 2026-12-17). */
+.gc-side{grid-area:side;align-self:stretch;display:flex;flex-direction:column;gap:16px;min-width:0}
+.gc-side > #pad{position:sticky;top:calc(var(--strip-h, 0px) + 12px);z-index:6;max-height:calc(100vh - var(--strip-h, 0px) - 24px);overflow-y:auto;overscroll-behavior:contain}
+/* the leaders scrolling up behind it stay hidden in the gap under the score bar */
+.gc-side > #pad{box-shadow:var(--shadow),0 -14px 0 2px var(--page)}
 .gc-view{grid-area:view;display:flex;flex-direction:column;gap:16px;min-width:0}
-.gc-rail{grid-area:rail;display:flex;flex-direction:column;gap:16px;min-width:0}
+.gc-rail{display:flex;flex-direction:column;gap:16px;min-width:0}
 @media (max-width:1000px){
-  .gc{grid-template-columns:minmax(0,1fr);grid-template-areas:"pad" "view" "rail";grid-template-rows:none;gap:16px 0;padding:12px 10px 60px}
-  .gc > #pad{margin-bottom:0}
+  .gc{grid-template-columns:minmax(0,1fr);grid-template-areas:"pad" "view" "rail";gap:16px 0;padding:12px 10px 60px}
+  .gc-side{display:contents}
+  .gc-side > #pad{grid-area:pad;position:static;max-height:none;overflow:visible}
+  .gc-rail{grid-area:rail}
 }
 body.starting .strip,body.starting .gtabs,body.starting main.gc,body.starting .sample{display:none!important}
 body.starting #sharebtn,body.starting .navtools [data-open="setup"],body.starting .navtools [data-open="export"]{display:none}
@@ -1010,9 +1017,11 @@ body.viewer .pl:hover{background:none}
   </div>
 </nav>
 <main class="gc">
-  <section class="card pad" id="pad" aria-label="Record the next play"></section>
+  <div class="gc-side" id="side">
+    <section class="card pad" id="pad" aria-label="Record the next play"></section>
+    <aside class="gc-rail" id="rail" aria-label="Game leaders and team stats"></aside>
+  </div>
   <div class="gc-view" id="view"></div>
-  <aside class="gc-rail" id="rail" aria-label="Game leaders and team stats"></aside>
 </main>
 <main class="start" id="start" hidden></main>
 <main class="board" id="board" hidden></main>
@@ -2109,6 +2118,7 @@ function renderPad(){
   const el = $('#pad'); if (!el) return;
   if (ui.viewer){ el.hidden = true; return; }
   el.hidden = false; el.innerHTML = padHtml(); quickPreview();
+  if (g && qkSeen !== g.id + (document.body.classList.contains('starting') ? ':s' : '')){ qkSeen = g.id + (document.body.classList.contains('starting') ? ':s' : ''); qkHome(); }   // a game just opened: the cursor goes to the entry box
   voicePaint();   // the pad was redrawn under a mic that may still be listening
 }
 // Parse the line against the situation before it (the play being edited, or the end of the game).
@@ -2859,7 +2869,37 @@ document.addEventListener('change', e => {
   if (e.target.id === 'x-file'){ const f = e.target.files[0]; if (f) f.text().then(importText); }
 });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('cheat')) ui.cheat = e.target.open; }, true);
-dlg().addEventListener('close', () => { ui.dlg = null; });
+dlg().addEventListener('close', () => { ui.dlg = null; qkHome(); });
+/* The cursor's home is the entry box (Chuck, 2026-12-17): on opening a game, after a window closes, after a tap
+   on the entry box's buttons, and when typing starts anywhere else on the page. Computers only: on a phone a
+   focus can pop the keyboard up over the screen. */
+// The score bar stays at the top of the screen; the entry box parks just under it.
+if (window.ResizeObserver){ const sb = document.getElementById('sb');
+  if (sb) new ResizeObserver(() => { const h = getComputedStyle(sb).position === 'sticky' ? sb.offsetHeight : 0;
+    document.documentElement.style.setProperty('--strip-h', h + 'px'); }).observe(sb); }
+function qkFine(){ return matchMedia('(hover:hover) and (pointer:fine)').matches; }
+var qkSeen = null;   // the game the cursor was last put in the entry box for
+function qkHome(){
+  if (!qkFine() || ui.viewer || !g || voice) return;
+  setTimeout(() => {
+    const a = document.activeElement, q = $('#qk');
+    if (!q || !q.offsetParent || a === q || dlg().open || ($('#askdlg') && $('#askdlg').open)) return;
+    if (a && a !== document.body && a.matches('input,textarea,select,[contenteditable]') && !q.contains(a)) return;
+    focusQuick();
+  }, 0);
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest || !t.closest('#pad')) return;
+  if (t.closest('input,textarea,select')) return;
+  qkHome();
+});
+document.addEventListener('keydown', e => {
+  if (!qkFine() || ui.viewer || !g || e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+  const a = document.activeElement;
+  if (a && a !== document.body && a.matches('input,textarea,select,[contenteditable]')) return;
+  if (dlg().open || ($('#askdlg') && $('#askdlg').open)) return;
+  const q = $('#qk'); if (q) q.focus();   // the key lands in the entry box
+}, true);
 </script>
 <script>
 /* ================================================================
@@ -3464,7 +3504,8 @@ function renderView(){
   // Editing a play: the entry box sits right under it in the play-by-play (football's edit in place, 2026-11-05). It is
   // the real #pad, moved: home first, or redrawing #view would throw it away; then into the slot if the play is shown.
   const pad = $('#pad'), gc = $('main.gc'), typing = document.activeElement && document.activeElement.id === 'qk';
-  if (pad && gc && pad.parentElement !== gc) gc.insertBefore(pad, gc.firstChild);
+  const side = $('#side');
+  if (pad && side && pad.parentElement !== side) side.insertBefore(pad, side.firstChild);
   $('#view').innerHTML = V();
   const slot = $('#plslot');
   if (slot && pad && ui.editing != null){ slot.appendChild(pad); if (typing) focusQuick(); }
