@@ -1835,6 +1835,9 @@ function parseQuick1(raw, st){
       plays.push(p);
     } else if (ev.t === 'reb') plays.push({t:'reb', s:ev.s, n:ev.n, kind:ev.kind || null});
     else if (ev.t === 'ast' || ev.t === 'blk') plays.push({t:ev.t, s:ev.s, n:ev.n});
+    // a steal is always by the other team ("a 32 to a24 s" gave Andover a steal on its own turnover, 2026-12-17)
+    else if ((ev.t === 'stl' && ev.to && ev.to.s === ev.s) || (ev.t === 'to' && ev.stl && ev.stl.s === ev.s))
+      return {error:`A steal is by the other team: ${Q.key[ev.s]}${ev.t === 'to' ? ev.n : ev.to.n} to ${Q.key[other(ev.s)]}${ev.t === 'to' ? ev.stl.n : ev.n} s`};
     else if (ev.t === 'stl'){ const p = {t:'stl', s:ev.s, n:ev.n}; if (ev.to) p.to = pl(ev.to); plays.push(p); }
     else if (ev.t === 'to'){ const p = {t:'to', s:ev.s, n:ev.n, kind:ev.kind || null}; if (ev.stl) p.stl = pl(ev.stl); plays.push(p); }
     else if (ev.t === 'foul'){ const p = {t:'foul', s:ev.s, n:ev.n, kind:ev.kind || 'p'}; if (ev.on) p.on = pl(ev.on); if (ev.how) p.how = ev.how; plays.push(p); }
