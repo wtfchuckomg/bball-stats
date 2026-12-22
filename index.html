@@ -2856,6 +2856,14 @@ document.addEventListener('click', e => {
   if (d.del != null){ const i = +d.del; if (ui.confirm !== i){ ui.confirm = i; renderView(); return; } return deletePlay(i); }
   if ('saveSetup' in d) return saveSetup(d.saveSetup === '1');
   if ('saveBox' in d) return saveBox(d.saveBox);
+  // "won the tip" starts the clock too, the opening tip and an overtime's (Chuck, 2026-12-21)
+  if (d.line && /^jump /.test(d.line)){
+    if (trackLocked()) return lockedToast();
+    const n = g.plays.length; g.clkUsed = true;   // so the tip itself gets its time
+    recordLine(d.line);
+    if (g.plays.length > n && !g.clk.run){ setClock(clockNow(), true); renderBoard(); paintPadClock(); }
+    return;
+  }
   if (d.line) return recordLine(d.line);
   if (d.sexpick){
     b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
