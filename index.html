@@ -892,6 +892,9 @@ body.viewer .pl:hover{background:none}
 .gtab-print{margin-left:auto}
 #printmenu{position:fixed;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);padding:4px 0;min-width:150px}
 #printmenu button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 16px;font:500 14px/1.2 var(--sans);color:var(--ink-2);cursor:pointer}
+#printmenu b{display:block;padding:9px 16px 3px;font:700 12px/1.2 var(--sans);color:var(--muted)}
+#printmenu b:not(:first-child){border-top:1px solid var(--line);margin-top:4px}
+#printsheet.snap{display:block;position:absolute;left:-9999px;top:0;width:710px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #printmenu button:hover,#printmenu button:focus-visible{background:var(--line)}
 @media print{#printmenu{display:none!important}}
 #printsheet{display:none;font:8pt/1.22 Verdana,Geneva,Tahoma,sans-serif;color:#000;background:#fff;
@@ -2468,7 +2471,9 @@ function dlgExport(){
     <div class="grp"><h3>Excel workbook</h3><p class="hint">Line score, scoring plays, both box scores, team stats and the full play-by-play, one sheet each.</p>
       <div class="line">${framed ? '<span class="hint">Excel downloads work on your own site.</span>' : '<button class="btn small primary" data-xlsx>Download Excel file</button>'}</div></div>
     <div class="grp"><h3>Box score and play-by-play</h3><textarea class="inp num" id="x-txt" rows="8" readonly style="font:13px/1.35 var(--mono)">${esc(summaryText())}</textarea>
-      <div class="line"><button class="btn small" data-copy="x-txt">Copy text</button><button class="btn small" data-print="sheet">Print stat sheet</button><button class="btn small" data-print="book">Print full book</button></div></div>
+      <div class="line"><button class="btn small" data-copy="x-txt">Copy text</button></div></div>
+    <div class="grp"><h3>Stat sheet</h3><div class="line"><button class="btn small" data-print="sheet">Print</button><button class="btn small" data-print="sheet-pdf">PDF</button><button class="btn small" data-print="sheet-jpg">JPEG</button></div></div>
+    ${hasBook() ? `<div class="grp"><h3>Full book</h3><div class="line"><button class="btn small" data-print="book">Print</button><button class="btn small" data-print="book-pdf">PDF</button></div></div>` : ''}
     <div class="grp"><h3>Back up this game</h3><p class="hint">A backup restores the game on any device through Import below.</p>
       <div class="line">${framed ? '' : '<button class="btn small" data-download>Download backup</button>'}<button class="btn small" data-copy="x-json">Copy backup text</button></div>
       <textarea class="inp" id="x-json" rows="3" readonly hidden>${esc(JSON.stringify(g))}</textarea></div>
@@ -2664,10 +2669,10 @@ const hasBook = () => !R.box && R.log.length > 0;
 function closePrintMenu(){ const m = document.getElementById('printmenu'); if (m) m.remove(); }
 function printMenu(btn){
   if (document.getElementById('printmenu')) return closePrintMenu();
-  if (!hasBook()) return printAll('sheet');
   const r = btn.getBoundingClientRect(), m = document.createElement('div');
   m.id = 'printmenu'; m.setAttribute('role', 'menu');
-  m.innerHTML = '<button type="button" role="menuitem" data-print="sheet">Stat sheet</button><button type="button" role="menuitem" data-print="book">Full book</button>';
+  const it = (v, l) => `<button type="button" role="menuitem" data-print="${v}">${l}</button>`;
+  m.innerHTML = `<b>Stat sheet</b>${it('sheet', 'Print')}${it('sheet-pdf', 'PDF')}${it('sheet-jpg', 'JPEG')}${hasBook() ? `<b>Full book</b>${it('book', 'Print')}${it('book-pdf', 'PDF')}` : ''}`;
   document.body.appendChild(m);
   m.style.top = `${r.bottom + 4}px`;
   m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`;
@@ -2675,7 +2680,7 @@ function printMenu(btn){
 document.addEventListener('click', e => { const m = document.getElementById('printmenu'); if (m && !m.contains(e.target) && !e.target.closest('[data-print=""]')) closePrintMenu(); }, true);
 addEventListener('scroll', closePrintMenu, {passive:true});
 addEventListener('keydown', e => { if (e.key === 'Escape') closePrintMenu(); });
-function printPick(v, btn){ return v ? printAll(v) : printMenu(btn); }
+function printPick(v, btn){ if (!v) return printMenu(btn); const [what, as] = v.split('-'); return as ? saveSheet(what, as) : printAll(what); }
 function printAll(what){
   closePrintMenu();
   closeDialog();
@@ -2685,6 +2690,125 @@ function printAll(what){
   // a phone's print dialog doesn't block, so the sheet comes down when printing is over
   window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); el.innerHTML = ''; }, {once:true});
   window.print();
+}
+/* ---------- the sheet as a file: a PDF or a JPEG (Chuck, 2026-12-21). The same sheet is laid out off screen at the
+   printed page's width, then painted onto a canvas piece by piece: backgrounds, rules, words. No library, so it
+   works with no signal, and no SVG snapshot, which Safari won't always hand back. ---------- */
+const PG = {w:816, h:1056, x:53, y:58, s:2.5};   // a letter page in CSS pixels, its margins, and how sharp to paint it
+function sheetPages(root, tall, k){
+  const top = root.getBoundingClientRect().top, H = (PG.h - 2 * PG.y) / k, bits = [];
+  const bit = (a, b, o) => bits.push({y0:a.getBoundingClientRect().top - top, y1:b.getBoundingClientRect().bottom - top, ...o});
+  for (const el of root.children){
+    if (!el.classList.contains('ps-page')){ bit(el, el); continue; }
+    let fresh = true;
+    for (const t of el.querySelectorAll('table')){
+      const head = t.tHead, rows = [...t.tBodies[0].rows];
+      rows.forEach((r, i) => bit(i ? r : t.previousElementSibling, r, {head:i ? head : null, fresh:fresh && !i}));
+      fresh = false;
+    }
+  }
+  const end = bits.length ? bits[bits.length - 1].y1 : 0;
+  if (tall) return [{y0:0, y1:end}];
+  const pages = [];
+  for (const b of bits){
+    const p = pages[pages.length - 1];
+    if (!p || b.fresh || b.y1 - p.y0 + p.lead > H){
+      const h = b.head && b.head.getBoundingClientRect();   // a table carried over gets its headings again
+      pages.push({y0:b.y0, y1:b.y1, head:h ? {y0:h.top - top, y1:h.bottom - top} : null, lead:h ? h.height : 0});
+    } else p.y1 = b.y1;
+  }
+  return pages;
+}
+function paintSheet(root){
+  const o = root.getBoundingClientRect(), back = [], rules = [], words = [];
+  const m = document.createElement('canvas').getContext('2d');
+  for (const el of root.querySelectorAll('*')){
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect(), x = r.left - o.left, y = r.top - o.top;
+    if (!/^rgba\(.*, 0\)$|^transparent$/.test(cs.backgroundColor)) back.push({x, y, w:r.width, h:r.height, c:cs.backgroundColor});
+    const bw = k => cs[`border${k}Style`] === 'none' ? 0 : parseFloat(cs[`border${k}Width`]) || 0;
+    // the tables share their rules, so a rule sits on the line between two cells, not inside one
+    for (const [k, X, Y, W, HH] of [['Top', x, y, r.width, 0], ['Bottom', x, y + r.height, r.width, 0], ['Left', x, y, 0, r.height], ['Right', x + r.width, y, 0, r.height]]){
+      const b = bw(k); if (b) rules.push({x:X - (W ? 0 : b / 2), y:Y - (HH ? 0 : b / 2), w:W || b, h:HH || b, c:cs[`border${k}Color`]});
+    }
+    for (const n of el.childNodes){
+      if (n.nodeType !== 3 || !n.data.trim()) continue;
+      const font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, rg = document.createRange(); m.font = font;
+      const f = m.measureText('Hg'), asc = f.fontBoundingBoxAscent || parseFloat(cs.fontSize), desc = f.fontBoundingBoxDescent || 0;
+      const clip = cs.overflowX === 'hidden' ? {x, y, w:r.width, h:r.height} : null, line = cs.textDecorationLine === 'underline';
+      for (const w of n.data.matchAll(/\S+/g)){
+        rg.setStart(n, w.index); rg.setEnd(n, w.index + w[0].length);
+        const q = rg.getClientRects()[0]; if (!q) continue;
+        words.push({t:w[0], x:q.left - o.left, y:q.top - o.top + (q.height - asc - desc) / 2 + asc, w:q.width, font, clip, c:cs.color});
+      }
+      if (line){ rg.selectNodeContents(n); for (const q of rg.getClientRects()) rules.push({x:q.left - o.left, y:q.top - o.top + (q.height - asc - desc) / 2 + asc + 1.5, w:q.width, h:.8, c:cs.color}); }
+    }
+  }
+  return (c, y0, y1, at, k) => {   // paint what lies between y0 and y1 of the sheet, starting `at` down the page
+    c.save(); c.translate(PG.x, PG.y); c.scale(k, k); c.translate(0, at - y0); c.beginPath(); c.rect(-PG.x, y0 - .6, PG.w * 2, y1 - y0 + 1.2); c.clip();
+    const on = b => b.y + b.h > y0 - 1 && b.y < y1 + 1;
+    for (const b of [...back, ...rules]) if (on(b)){ c.fillStyle = b.c; c.fillRect(b.x, b.y, b.w, b.h); }
+    for (const w of words){
+      if (w.y < y0 || w.y > y1 + 1) continue;
+      c.font = w.font; c.fillStyle = w.c;
+      if (w.clip){ c.save(); c.beginPath(); c.rect(w.clip.x, w.clip.y, w.clip.w, w.clip.h); c.clip(); }
+      c.fillText(w.t, w.x, w.y, w.w + 1);
+      if (w.clip) c.restore();
+    }
+    c.restore();
+  };
+}
+// a PDF that is just its pages' pictures, a letter page each
+function jpegPdf(pages){
+  const enc = new TextEncoder(), parts = [], at = []; let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body, data) => { at[n] = len; put(`${n} 0 obj\n${body}\n`); if (data){ put('stream\n'); put(data); put('\nendstream\n'); } put('endobj\n'); };
+  put('%PDF-1.4\n');
+  obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+  obj(2, `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
+  pages.forEach((p, i) => {
+    const n = 3 + i * 3, draw = enc.encode('q 612 0 0 792 0 0 cm /I Do Q');
+    obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`);
+    obj(n + 1, `<</Length ${draw.length}>>`, draw);
+    obj(n + 2, `<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.data.length}>>`, p.data);
+  });
+  const x = len, n = at.length;
+  put(`xref\n0 ${n}\n0000000000 65535 f \n${at.slice(1).map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size ${n}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts, {type:'application/pdf'});
+}
+function sheetFile(what, as){
+  const old = document.getElementById('printsheet'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'printsheet'; el.className = 'snap'; el.innerHTML = printSheet(what);
+  document.body.appendChild(el);
+  try {
+    const wide = Math.max(710, el.scrollWidth), k = 710 / wide;   // a line too long for the page shrinks the sheet to fit, as printing does
+    el.style.width = `${wide}px`;
+    const paint = paintSheet(el), out = [];
+    for (const p of sheetPages(el, as === 'jpg', k)){
+      const cv = document.createElement('canvas'), h = as === 'jpg' ? Math.ceil(p.y1 * k + 2 * PG.y) : PG.h;
+      cv.width = PG.w * PG.s; cv.height = Math.round(h * PG.s);
+      const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.scale(PG.s, PG.s);
+      paint(c, p.y0, p.y1, p.lead || 0, k);
+      if (p.head) paint(c, p.head.y0, p.head.y1, 0, k);
+      const bin = atob(cv.toDataURL('image/jpeg', .92).split(',')[1]);
+      out.push({w:cv.width, h:cv.height, data:Uint8Array.from(bin, ch => ch.charCodeAt(0))});
+      cv.width = cv.height = 0;   // a phone only has so much room for canvases
+    }
+    return as === 'jpg' ? new Blob([out[0].data], {type:'image/jpeg'}) : jpegPdf(out);
+  } finally { el.remove(); }
+}
+async function saveSheet(what, as){
+  closePrintMenu();
+  const blob = sheetFile(what, as), T = g.teams;
+  const name = `${psName(T.A)}-at-${psName(T.H)}-${SEX_NAME[sexOf(g)]}-${ymd(gameDay(g))}${what === 'book' ? '-book' : ''}`.toLowerCase().replace(/[^a-z0-9]+/g, '-') + `.${as}`;
+  // a phone gets its share sheet: Save Image, Save to Files, Messages. Everything else just downloads it.
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare){
+    const file = new File([blob], name, {type:blob.type});
+    if (navigator.canShare({files:[file]})){
+      try { await navigator.share({files:[file]}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+  }
+  saveBlob(blob, name);
+  toast(as === 'jpg' ? 'JPEG saved' : 'PDF saved');
 }
 // A plain-text box score for pasting into a story.
 function summaryText(){
