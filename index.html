@@ -1295,6 +1295,12 @@ function replay(g, upto = g.plays.length){
         break;
       }
       case 'note': e.text = p.text || 'Note'; break;
+      // a whistle with nobody named: "oob" (deflected out) or "foul" (the statistician fills in who later). It stops
+      // the clock and counts for nothing: no turnover, no team foul, no change of possession (Chuck, 2026-12-21)
+      case 'dead':
+        if (p.kind === 'foul'){ e.text = p.how ? `${p.how[0].toUpperCase() + p.how.slice(1)}${/screen$/.test(p.how) ? '' : ' foul'}` : 'Foul'; e.tags.push(['flag', 'Foul']); }
+        else { e.text = 'Out of bounds'; e.tags.push(['info', 'Out of bounds']); }
+        break;
       case 'endq': {
         e.clk = 0;   // a period ends with the clock at 0:00 (Chuck, 2026-12-17)
         const tied = st.score.A === st.score.H;
@@ -1317,8 +1323,8 @@ function replay(g, upto = g.plays.length){
       case 'final': st.final = true; e.text = 'Final'; if (p.clk == null) e.clk = 0; break;
       default: e.text = 'Play';
     }
-    if (!['endq', 'tmo', 'note', 'arrow', 'final'].includes(p.t)) st.periodStart = false;
-    if (st.award && !['ft', 'foul', 'tmo', 'note', 'eject'].includes(p.t)) st.award = null;
+    if (!['endq', 'tmo', 'note', 'arrow', 'final', 'dead'].includes(p.t)) st.periodStart = false;
+    if (st.award && !['ft', 'foul', 'tmo', 'note', 'eject', 'dead'].includes(p.t)) st.award = null;
     if (p.t === 'endq') st.possT = null;
     if (st.poss && st.poss !== st.possT){ st.possN++; st.possT = st.poss; }
     e.poss = n0 || st.possN;
@@ -1549,6 +1555,7 @@ function parseQuick1(raw, st){
   const give = p => {
     if (pendRole){ const {ev, field} = pendRole; pendRole = null;
       if (field === 'shooter' || field === 'actor' || field === 'fouler'){ ev.s = p.s; ev.n = p.n; }
+      else if (field === 'oob'){ if (p.n === 'team') ev.side = p.s; else { ev.t = 'to'; ev.kind = 'oob'; ev.s = p.s; ev.n = p.n; } }   // "oob h1" is #1's turnover
       else if (field === 'team') ev.s = p.s;
       else { ev[field] = p; ev.fresh = false; }
       return; }
@@ -1576,7 +1583,7 @@ function parseQuick1(raw, st){
   const shotHow = t => ({layup:'layup', layin:'layup', putback:'putback', dunk:'dunk', jam:'dunk', slam:'dunk', tip:'tip-in', tipin:'tip-in', jumper:'jumper', floater:'floater', hook:'hook', bank:'bank shot',
     fadeaway:'fadeaway', runner:'runner', pullup:'pull-up jumper', stepback:'step-back jumper', reverse:'reverse layup', alleyoop:'alley-oop', turnaround:'turnaround jumper', finger:'finger roll',
     three:'3-pt shot', trey:'3-pt shot', triple:'3-pt shot'})[t] || null;
-  const need = (field, ev) => { pendRole = {ev, field}; };
+  const need = (field, ev) => { if (pendRole) ev.lost = true; pendRole = {ev, field}; };
   // the player who just rebounded, if the last thing on the line was his rebound (a team rebound can't shoot)
   const rebounderOf = c => {
     const pick = x => x && x.s && x.n != null && x.n !== 'team' && x.n !== 'coach' ? x : null;
@@ -1684,6 +1691,8 @@ function parseQuick1(raw, st){
         // "traveling violation", "turnover, 3 seconds": the kind lands on the turnover just started
         if (cur && cur.t === 'to' && cur.fresh && !subj){ if (kind) cur.kind = kind; return; }
         if (cur && cur.t === 'stl' && !cur.to){ if (subj){ cur.to = subj; subj = null; } else need('to', cur); return; }
+        // "oob" with no player: it just went out. A player on it ("h1 oob") is still that player's turnover.
+        if (tok === 'oob' && !(subj && subj.n !== 'team') && !pendRole){ subj = null; const ev = push({t:'dead', kind:'oob'}); need('oob', ev); return; }
         const ev = push({t:'to', s:null, n:null, kind}); actor(ev); return;
       }
       case 'foul': {
@@ -1754,6 +1763,8 @@ function parseQuick1(raw, st){
     }
     // "makes 1 of 2", "1 of 2 from the line": a free-throw count
     if (isNum(tok) && next === 'of' && isNum(toks[k + 2]) && +tok <= +toks[k + 2] && +toks[k + 2] <= 3){ ftSummary(+tok, +toks[k + 2]); if (cur) cur.summary = true; k += 2; ftWords = 3; continue; }
+    // "oob, n ball": out of bounds, and who gets it
+    if (tok === 'ball' && !subj && cur && cur.t === 'dead' && cur.side){ push({t:'poss', s:cur.side, n:'team'}); continue; }
     // "n ball": the team has the ball (at a period start, that uses the arrow)
     if (tok === 'ball' && subj && subj.n === 'team' && !cur && !pendRole){ const ev = push({t:'poss', s:subj.s, n:'team'}); subj = null; continue; }
     if (['tmo30', 'tmo60'].includes(tok)){ handle('tmo', tok); continue; }
@@ -1804,6 +1815,9 @@ function parseQuick1(raw, st){
     else return {error:`What did #${subj.n} do?`};
   }
   if (pendRole && pendRole.field === 'reb' && pendRole.ev.oobReb){ pendRole.ev.reb = {s:other(pendRole.ev.s), n:'team'}; pendRole = null; }
+  if (pendRole && pendRole.field === 'oob' && !pendRole.ev.lost) pendRole = null;
+  // "foul" with nobody named is a foul for now; who did it is filled in on the play-by-play
+  if (pendRole && pendRole.field === 'actor' && pendRole.ev.t === 'foul' && pendRole.ev.kind === 'p' && !pendRole.ev.lost){ pendRole.ev.t = 'dead'; pendRole.ev.kind = 'foul'; pendRole = null; }
   if (pendRole) return {error:roleName[pendRole.field] || 'Who?'};
   if (!events.length) return {error:'Nothing to record on that line.'};
   // A rebound right after a shot means the shot missed (Chuck, 2026-12-09: "a22 3 reb w32" kept counting as a make).
@@ -1821,6 +1835,7 @@ function parseQuick1(raw, st){
   const plays = [];
   for (const ev of events){
     if (ev.t === 'blk' && ev.n == null) return {error:'Who blocked the shot?'};
+    if (ev.t === 'dead'){ plays.push(ev.how ? {t:'dead', kind:ev.kind, how:ev.how} : {t:'dead', kind:ev.kind}); continue; }
     if (ev.t === 'held' && ev.s == null){ plays.push(ev.by ? {t:'held', by:pl(ev.by)} : {t:'held'}); continue; }
     if (ev.s == null || (ev.n == null && !['tmo', 'jump', 'poss', 'arrow', 'held'].includes(ev.t))) return {error:roleName[ev.t === 'shot' || ev.t === 'ft' ? 'shooter' : ev.t === 'tmo' || ev.t === 'jump' || ev.t === 'poss' || ev.t === 'arrow' ? 'team' : 'actor']};
     if (ev.t === 'shot'){
@@ -2101,6 +2116,8 @@ function cheatHtml(a, h){
     [`${a}3to · ${a}3to-${h}7s`, 'Turnover / turnover, stolen by #7. Also ' + a + '3-travel, ' + a + '3-charge'],
     [`${a}3ft1of2 · ${a}3ft2of2 · ${a}3ft0of2`, 'Free throws by the count: 1 of 2 made, 2 of 2, 0 of 2 (a miss goes last, so -' + h + '13r can follow)'],
     [`${a}3f · ${a}3f-${h}10 · ${a}3tf`, 'Personal foul / foul on #10 / technical. Bench technical: ' + a + ' tf'],
+    ['foul', 'A foul, stops the clock. Fix who it was on in the play-by-play: Edit, then ' + a + '3f.'],
+    [`oob · oob ${a} ball`, 'Out of bounds, stops the clock. Not a turnover unless a player is on it: ' + a + '3 oob'],
     [`${a}3ff · ${a}3f intentional · ${a}3 ejected`, 'Flagrant (ejects) / intentional / ejection. The 5th foul, a 2nd technical or a flagrant marks the player out.'],
     [`${a}3to-3sec · ${a}3to-backcourt`, 'Turnover kinds: travel, double, oob, 3sec, 5sec, 10sec, backcourt, lane, carry, badpass, shotclock. Plain ' + a + '3to is fine.'],
     [`${a}3-2 paint`, 'Points in the paint (layup, dunk, putback, tip-in count on their own)'],
@@ -2212,7 +2229,8 @@ function recordQuick(){
   if (r.clk != null){ g.clk = {s:r.clk, run:false, at:Date.now()}; g.clkUsed = true; }
   const clk = clockUsed(g) ? clkRound(clockNow()) : null;
   plays.forEach(p => { if (!r.timed || p.clk == null) p.clk = clk; });
-  if (plays.some(p => p.t === 'tmo' || p.t === 'endq' || p.t === 'final')) g.clk = {s:clockNow(), run:false, at:Date.now()};
+  // a foul or a ball out of bounds stops the clock too, whoever it's on (Chuck, 2026-12-21)
+  if (plays.some(p => ['tmo', 'endq', 'final', 'dead', 'foul'].includes(p.t) || p.foul) || /\b(oob|out of bounds)\b/i.test(line)) g.clk = {s:clockNow(), run:false, at:Date.now()};
   const dqBefore = dqList();
   g.plays.push(...plays);
   const fin = replay(g).st;
@@ -2807,7 +2825,7 @@ function lineFor(p){
     case 'ast': return `${pl(p)}a`; case 'stl': return `${pl(p)}s${p.to ? `-${pl(p.to)}to` : ''}`; case 'blk': return `${pl(p)}b`;
     case 'to': return `${pl(p)}${p.n === 'team' ? ' to' : 'to'}${p.stl ? `-${pl(p.stl)}s` : ''}`;
     case 'foul': return `${pl(p)}${p.n === 'team' ? ' ' : ''}${p.kind === 't' ? 'tf' : p.kind === 'o' ? 'of' : p.kind === 'f' ? 'ff' : 'f'}${p.kind === 'i' ? ' intentional' : ''}${p.how ? ' ' + p.how.split(' ')[0].replace('-', '') : ''}${p.on ? `-${pl(p.on)}` : ''}`;
-    case 'tmo': return `${k(p.s)} ${p.kind || '60'}-time`; case 'jump': return `jump ${k(p.s)}`; case 'endq': return 'eoq'; case 'final': return 'final'; case 'note': return `note ${p.text || ''}`;
+    case 'tmo': return `${k(p.s)} ${p.kind || '60'}-time`; case 'jump': return `jump ${k(p.s)}`; case 'endq': return 'eoq'; case 'final': return 'final'; case 'dead': return p.kind === 'foul' ? `${p.how && !/screen/.test(p.how) ? p.how.replace(/-/g, '') + ' ' : ''}foul` : 'oob'; case 'note': return `note ${p.text || ''}`;
   }
   return '';
 }
@@ -2956,7 +2974,7 @@ function playTitle(e){
     case 'shot': return p.made ? `${p.v}-pt shot` : p.blk ? 'Blocked shot' : `Missed ${p.v}-pt shot`;
     case 'ft': return 'Free throw'; case 'reb': return 'Rebound'; case 'ast': return 'Assist'; case 'stl': return 'Steal'; case 'blk': return 'Block';
     case 'to': return 'Turnover'; case 'foul': return p.kind === 't' ? 'Technical Foul' : 'Foul'; case 'tmo': return 'Timeout'; case 'jump': return 'Possession';
-    case 'endq': return 'End of Period'; case 'final': return 'Final'; case 'note': return 'Note';
+    case 'endq': return 'End of Period'; case 'final': return 'Final'; case 'dead': return p.kind === 'foul' ? 'Foul' : 'Out of bounds'; case 'note': return 'Note';
   }
   return 'Play';
 }
@@ -3165,6 +3183,7 @@ function playFacets(e){
     case 'to': types.add('to'); if (p.stl){ types.add('stl'); add(p.stl); } break;
     case 'foul': types.add('foul'); if (p.kind === 'o') types.add('to'); add(p.on); break;
     case 'tmo': types.add('tmo'); break;
+    case 'dead': if (p.kind === 'foul') types.add('foul'); break;
     case 'own': types.add('2m'); break;
     case 'eject': types.add('foul'); break;
   }
