@@ -5629,8 +5629,8 @@ function stripCard(G0){
 // strip across the top of chaneymedia.org/bluestem-classic. Replace the days and the field each year.
 const STRIP = new URLSearchParams(location.search).get('strip') === 'bluestem';
 const BLUESTEM = {days:['2027-01-21', '2027-01-22', '2027-01-23'],
-  field:['Arkansas City', 'El Dorado', 'Wichita Trinity', 'Wichita Collegiate', 'Emporia', 'Goddard', 'Kapaun Mt Carmel'],
-  extra:[/\bchief\b/i]};   // Manhattan CHIEF Thunder: not in the school list (and not Manhattan High), so matched by the name as typed
+  field:['Arkansas City', 'El Dorado', 'Wichita Trinity', 'Wichita Collegiate', 'Emporia', 'Goddard', 'Kapaun Mt Carmel', 'Circle'],
+  extra:[]};   // Circle replaced Manhattan CHIEF in 2027. For a school not in the school list, add a name regex here (e.g. /\bchief\b/i)
 function bluestemGames(){ const keep = fan.sex; fan.sex = 'b';
   const inField = (x, s) => BLUESTEM.extra.some(re => re.test(x.teams[s].name || '')) || BLUESTEM.field.includes(x.sch[s]);
   try { return fanGames().filter(x => BLUESTEM.days.includes(x.day) && inField(x, 'A') && inField(x, 'H')); } finally { fan.sex = keep; } }
