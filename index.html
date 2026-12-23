@@ -1166,7 +1166,7 @@ function replay(g, upto = g.plays.length){
     const n0 = st.possN;
     switch (p.t){
       case 'shot': {
-        const v = p.v === 3 ? 3 : 2, who = p.n === 'team' ? `${T[p.s].abbr} team` : name(p.s, p.n), what = p.how || `${v}-pt shot`;
+        const v = p.v === 3 ? 3 : 2, who = p.n === 'team' ? `${T[p.s].abbr} team` : name(p.s, p.n), what = p.how && v === 3 && !/3-pt/.test(p.how) ? `3-pt ${p.how}` : p.how || `${v}-pt shot`;
         // a putback or tip-in right after his own team's miss, with no rebound typed: he rebounded it
         if (['putback', 'tip-in'].includes(p.how) && st.lastMiss === p.s && p.n !== 'team'){ rebound(p.s, p.n, 'o'); e.tags.push(['info', 'Off. rebound']); }
         bump(p.s, p.n, 'fga'); if (v === 3) bump(p.s, p.n, 'tpa');
@@ -1180,7 +1180,7 @@ function replay(g, upto = g.plays.length){
           e.tags.push(['score', `+${v}`]);
           st.lastMiss = null; st.poss = other(p.s); st.pot = null; st.scp = null;
         } else {
-          e.text = `${who} misses ${what}`;
+          e.text = `${who} misses ${what}${p.paint && !PAINT.includes(p.how) ? ' in the paint' : ''}`;
           if (p.blk){ bump(p.blk.s, p.blk.n, 'blk'); e.text += `, blocked by ${name(p.blk.s, p.blk.n)}`; e.tags.push(['good', 'Block']); }
           else if (p.blocked) e.text += ', blocked';
           st.lastMiss = p.s; st.poss = null; st.missBy = {s:p.s, n:String(p.n)};
@@ -1619,6 +1619,13 @@ function parseQuick1(raw, st){
         if (cur && cur.t === 'shot' && !subj){
           if (sure) cur.sure = true;
           const flip = kind === 'miss' && cur.fresh;
+          // "a3-miss2 layup": the kind of shot he missed, not a second shot (Chuck, 2026-12-22)
+          const hw = shotHow(tok);
+          if (kind === 'made' && cur.made === false && !sure && hw && hw !== '3-pt shot'){
+            if (cur.v == null) cur.v = v;
+            if (!cur.how || cur.how === 'jumper') cur.how = hw;
+            return;
+          }
           if (cur.made == null || (cur.v == null && v != null) || flip || made == null || made === cur.made){
             if (made != null && (cur.made == null || flip)) cur.made = made;
             if (v != null && cur.v == null) cur.v = v;
@@ -2102,7 +2109,8 @@ function padHtml(){
       <div class="actions${editing || st.final ? '' : ' with-clk'}"><button class="btn primary" id="qrec">${editing ? 'Save changes' : 'Record'}</button>${editing || st.final ? '' : padClock()}
         ${editing ? '<button class="btn" data-cancel-edit>Cancel</button>' : `<button class="btn" data-undo ${g.plays.length ? '' : 'disabled'}>Undo last</button>`}</div>
       <div class="keys">${chips('A')}${chips('H')}
-        <div class="krow">${acts.map(([k, c, v]) => `<button type="button" class="qkey ${c}" data-qkey="${v}">${k}</button>`).join('')}<button type="button" class="qkey act wide" data-qkey="tmo">tmo</button><button type="button" class="qkey act" data-qkey="bksp" aria-label="Delete">⌫</button></div></div>
+        <div class="krow">${acts.map(([k, c, v]) => `<button type="button" class="qkey ${c}" data-qkey="${v}">${k}</button>`).join('')}<button type="button" class="qkey act wide" data-qkey="tmo">tmo</button><button type="button" class="qkey act" data-qkey="bksp" aria-label="Delete">⌫</button></div>
+        <div class="krow">${['jumper', 'layup', 'paint'].map(k => `<button type="button" class="qkey act wide" data-qkey="${k}">${k}</button>`).join('')}</div></div>
       <p class="hint"><b>${esc(a)}</b> = ${esc(g.teams.A.name)} · <b>${esc(h)}</b> = ${esc(g.teams.H.name)} · Enter records the play. You can also write it out: <i>${shotsOnly(g) ? `${esc(a)} 3 makes a 3` : `${esc(a)} 3 blocked by ${esc(h)} 10 reb by ${esc(h)} 13`}</i></p>
       <details class="cheat" ${ui.cheat ? 'open' : ''}><summary>Shorthand</summary>${cheatHtml(a, h)}</details>
     </div>
@@ -2267,6 +2275,11 @@ function insertKey(k){
     v = v.trim() ? v.replace(/[\s-]+$/, '') + '-' + k : k;
   } else if (k === 'tmo'){
     v = v.trim() ? v.replace(/[\s-]+$/, '') + ' tmo' : 'tmo ';
+  } else if (['jumper', 'layup', 'paint'].includes(k)){
+    // the kind of shot: jumper or layup (the last one tapped), and paint can go with either
+    const m = v.match(/(?:\s+(?:jumper|layup|paint))+\s*$/), had = m ? m[0].trim().split(/\s+/) : [];
+    const kind = k === 'paint' ? had.find(w => w !== 'paint') : k, paint = k === 'paint' || had.includes('paint');
+    v = [(m ? v.slice(0, m.index) : v).replace(/[\s-]+$/, ''), kind, paint && 'paint'].filter(Boolean).join(' ');
   } else if (['2', '3', 'miss2', 'miss3'].includes(k)){
     v = v.replace(/[\s-]+$/, '') + '-' + k;
   } else {
@@ -2950,7 +2963,7 @@ function startInsert(i){
 function lineFor(p){
   const {key} = quickTeams(), k = s => key[s], pl = x => x ? `${k(x.s)}${x.n === 'team' ? '' : x.n}` : '';
   switch (p.t){
-    case 'shot': return `${pl(p)}-${p.made ? '' : 'miss'}${p.v}${p.ast ? `-${pl(p.ast)}a` : ''}${p.blk ? `-${pl(p.blk)}b` : ''}${p.foul ? `-${pl(p.foul)}f` : ''}${p.reb ? `-${pl(p.reb)}r` : ''}${p.how && !/3-pt/.test(p.how) ? ' ' + p.how.split(' ')[0] : ''}${p.paint ? ' paint' : ''}${p.fb ? ' fb' : ''}${p.gt ? ' goaltend' : ''}`;
+    case 'shot': return `${pl(p)}-${p.made ? '' : 'miss'}${p.v}${p.how && !/3-pt/.test(p.how) ? ' ' + p.how.split(' ')[0] : ''}${p.ast ? `-${pl(p.ast)}a` : ''}${p.blk ? `-${pl(p.blk)}b` : ''}${p.foul ? `-${pl(p.foul)}f` : ''}${p.reb ? `-${pl(p.reb)}r` : ''}${p.paint ? ' paint' : ''}${p.fb ? ' fb' : ''}${p.gt ? ' goaltend' : ''}`;
     case 'ft': return `${pl(p)}${p.seq.map(m => m ? 'ft' : 'ftm').join('-')}${p.reb ? `-${pl(p.reb)}r` : ''}`;
     case 'own': return `${pl(p)} own basket`; case 'eject': return `${pl(p)} ejected`; case 'viol': return `${pl(p)} kicked ball`;
     case 'poss': return `${k(p.s)} ball`; case 'arrow': return `arrow ${k(p.s)}`; case 'held': return p.s ? `held ball ${k(p.s)}` : 'held ball';
