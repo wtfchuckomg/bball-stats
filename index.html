@@ -994,6 +994,7 @@ body.viewer .pl:hover{background:none}
       <button type="button" class="navlink navdrop" data-drop="buco" aria-haspopup="true" aria-expanded="false" aria-controls="navmenu">Butler County<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
       <button type="button" class="navlink navdrop" data-drop="avctl" aria-haspopup="true" aria-expanded="false" aria-controls="navmenu">AVCTL<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
       <button type="button" class="navlink navdrop" data-drop="state" aria-haspopup="true" aria-expanded="false" aria-controls="navmenu">State<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <a class="navlink" data-nav="otherstate" href="/mo/?home">Missouri</a>
       <a class="navlink" data-nav="tracker" href="./">Game Tracker</a>
     </div>
     <div class="navmenu" id="navmenu" role="menu" hidden></div>
@@ -1957,7 +1958,12 @@ function voicePaint(){
    ================================================================ */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
-const STORE = 'hoops.v1';
+// Which state this copy of the page is for. Missouri's (bball.kansasmediarankings.com/mo, Chuck 2026-12-29) is this same
+// page, built by build_state.py with Missouri's schools; its games, saved teams and device storage are kept apart.
+const SITE_ST = 'ks';
+const stKind = k => SITE_ST === 'ks' ? k : `${k}-${SITE_ST}`;                              // a saved document's kind: 'game', 'game-mo'
+const ourGame = k => SITE_ST === 'ks' ? !k || k === 'game' : k === stKind('game');
+const STORE = SITE_ST === 'ks' ? 'hoops.v1' : `hoops-${SITE_ST}.v1`;
 let db = {cur:null, games:{}}, g = null, R = null;
 const ui = {editing:null, ctx:null, tab:'gamecast', pbp:null, open:null, confirm:null, qtext:'', cheat:false, dlg:null, viewer:false, start:false, teamKey:null};
 
@@ -2541,7 +2547,7 @@ const psClk = c => { if (c == null) return ''; const t = Math.floor(c); return `
 // the site: the home school and its town (Chuck: "we can add in the location of the school"; no referees or attendance)
 function psSite(){
   const sch = schoolOf(g.teams.H.name); if (!sch) return '';
-  for (const l of KS_LEAGUES) for (const t of l.teams) if (t[0] === sch) return `${t[0]}, ${t[2]}, KS`;
+  for (const l of KS_LEAGUES) for (const t of l.teams) if (t[0] === sch) return [t[0], t[2], SITE_ST.toUpperCase()].filter(Boolean).join(', ');
   return '';
 }
 function psHeader(){
@@ -4025,7 +4031,7 @@ function listen(){
       const id = ch.doc.id, d = ch.doc.data(), local = db.games[id];
       if (id === mySchoolsDocId()) return mergeMySchools(d.json);   // schools this scorer added
       if (id === teamsDocId()){ if (d.public !== true) syncTeams(0); return mergeTeams(d.json); }   // the saved-teams library, not a game (shared since 2026-12-15)
-      if (d.kind && d.kind !== 'game') return;   // the scorer's profile, not a game
+      if (!ourGame(d.kind)) return;   // the scorer's profile, or another state's game
       const lu = local ? local.updated || 0 : -1, ru = d.updated || 0;
       const base = syncBase[id] ? JSON.parse(syncBase[id]) : null, mineOpen = local && base && !sameJ(noStamp(local), noStamp(base));
       if (ru > lu){
@@ -4094,7 +4100,7 @@ async function pushNow(id){
       } catch (e) { /* no signal: send mine as before */ }
     }
     const json = JSON.stringify(game);
-    await fsM.setDoc(ref, {owner:sync.user.uid, updated:game.updated || Date.now(), public:!!game.share, kind:'game',
+    await fsM.setDoc(ref, {owner:sync.user.uid, updated:game.updated || Date.now(), public:!!game.share, kind:stKind('game'),
       title:`${game.teams.A.abbr} at ${game.teams.H.abbr}`, json});
     syncBase[id] = json;
     sync.err = ''; sync.failed.delete(id);
@@ -4125,7 +4131,7 @@ function syncDelete(id){
   if (!sync.user || id === 'sample') return;
   clearTimeout(sync.timers[id]); delete sync.timers[id];
   const {fsM, fsdb} = sync.api;
-  fsM.setDoc(fsM.doc(fsdb, COLL, id), {owner:sync.user.uid, updated:Date.now(), deleted:true, kind:'game', json:''})
+  fsM.setDoc(fsM.doc(fsdb, COLL, id), {owner:sync.user.uid, updated:Date.now(), deleted:true, kind:stKind('game'), json:''})
     .catch(e => { sync.err = friendlySync(e); sync.state = 'error'; renderSync(); });
 }
 async function signIn(){
@@ -4224,6 +4230,7 @@ async function startViewer(id){
   fsM.onSnapshot(fsM.doc(fsdb, COLL, id), snap => {
     const d = snap.exists() ? snap.data() : null, u = viewer.user;
     if (!d || d.deleted || (!d.public && !(u && (u.uid === ADMIN_UID || u.uid === d.owner)))) return gone();
+    if (SITE_ST === 'ks' && d.kind === 'game-mo') return location.replace('/mo/' + location.search);
     let game; try { game = JSON.parse(d.json); } catch (e) { return; }
     g = game; $('#tabs').hidden = false;
     refresh(); viewerTools(id);
@@ -4282,7 +4289,7 @@ function watchOthers(){
     snap.forEach(d => {
       const v = d.data();
       if (v.kind === 'user' && v.email){ who[v.owner] = v.email; return; }
-      if (v.deleted || !v.json || v.owner === ADMIN_UID || (v.kind && v.kind !== 'game')) return;
+      if (v.deleted || !v.json || v.owner === ADMIN_UID || !ourGame(v.kind)) return;
       try { const x = Object.assign(JSON.parse(v.json), {id:d.id}); if (soundGame(x)) list.push({x, owner:v.owner || '', shared:!!v.public, updated:v.updated || x.updated || 0}); } catch (e) {}
     });
     list.forEach(o => { o.email = who[o.owner] || ''; });
@@ -4413,7 +4420,7 @@ async function saveForeignGame(game, quiet){
     const sent = game.updated || 0, now = Math.max(Date.now(), sent + 1, (d.updated || 0) + 1);
     const out = Object.assign({}, game, {updated:now, adminAt:now}); delete out.foreign;
     const json = JSON.stringify(out);
-    await fsM.setDoc(ref, {owner:d.owner, updated:now, public:!!d.public, kind:'game', title:`${out.teams.A.abbr} at ${out.teams.H.abbr}`, json});
+    await fsM.setDoc(ref, {owner:d.owner, updated:now, public:!!d.public, kind:stKind('game'), title:`${out.teams.A.abbr} at ${out.teams.H.abbr}`, json});
     const changed = (game.updated || 0) !== sent;
     game.adminAt = now; game.updated = changed ? Math.max(game.updated, now + 1) : now;
     f.base = now; f.snap = json; persist(); if (g === game) setCurrent(); renderForeign();
@@ -4518,14 +4525,14 @@ function seedTeamLibrary(){
   });
   if (added) persist();
 }
-const teamsDocId = () => 'teams-' + (sync.user ? sync.user.uid : '');
+const teamsDocId = () => stKind('teams') + '-' + (sync.user ? sync.user.uid : '');
 let teamTimer = null;
 function syncTeams(delay = 700){
   if (!sync.user || !sync.api) return;
   clearTimeout(teamTimer);
   teamTimer = setTimeout(() => {
     const {fsM, fsdb} = sync.api;
-    fsM.setDoc(fsM.doc(fsdb, COLL, teamsDocId()), {owner:sync.user.uid, updated:Date.now(), public:true, kind:'teams', json:JSON.stringify(teamLib())})
+    fsM.setDoc(fsM.doc(fsdb, COLL, teamsDocId()), {owner:sync.user.uid, updated:Date.now(), public:true, kind:stKind('teams'), json:JSON.stringify(teamLib())})
       .catch(e => { sync.err = friendlySync(e); sync.state = 'error'; renderSync(); });
   }, delay);
 }
@@ -4559,7 +4566,7 @@ function teamRow(r){
   const B = r.saved.b, G = r.saved.g, t = B || G, cnt = x => Object.keys((x && x.roster) || {}).length;
   const mark = markFor(Object.assign(schoolTeam(r.name), t ? {abbr:t.abbr || undefined, ...(schoolColors(r.name) ? {} : {color:t.color})} : {}), 28).replace('<img ', '<img loading="lazy" ');
   const lt = (t && t.key) || schoolLetters(r.name), mas = (B && B.mascot) || schoolMascot(r.name) || (G && G.mascot);
-  const meta = [mas, r.s0.cls, r.s0.city, B ? `Boys ${cnt(B)}` : '', G ? `Girls ${cnt(G)}` : ''].filter(Boolean).map(esc).join(' · ');
+  const meta = [mas, clsOf(r.name, teamSex()), r.s0.city, B ? `Boys ${cnt(B)}` : '', G ? `Girls ${cnt(G)}` : ''].filter(Boolean).map(esc).join(' · ');
   const q = logoSlug([r.name, B && B.name, G && G.name, r.s0.city, r.s0.league].filter(Boolean).join(' '));
   // opens on the side used last, else the side that has a roster
   const sex = r.saved[teamSex()] || !t ? teamSex() : (B ? 'b' : 'g');
@@ -4712,7 +4719,7 @@ function logoUrls(team){
       if (hit) out.push(src.base + encodeURIComponent(hit.file));
     });
   }
-  if (!out.length && team.name) out.push(STATS_LOGOS + encodeURIComponent(String(team.name).trim()) + '.png', STATS_LOGOS + logoSlug(team.name) + '.png');
+  if (SITE_ST === 'ks' && !out.length && team.name) out.push(STATS_LOGOS + encodeURIComponent(String(team.name).trim()) + '.png', STATS_LOGOS + logoSlug(team.name) + '.png');
   return [...new Set(out)].filter(u => !LOGO_MISS.has(u));
 }
 function logoMiss(img){
@@ -5193,8 +5200,9 @@ KS_LEAGUES.forEach(l => l.teams.forEach(([name, cls, city, logo]) => { SCHOOLS[n
 // Names people type for a school, to the school: its own name, then (once the logo list is in) every alias the logos know.
 const SCHOOL_KEY = {};
 Object.keys(SCHOOLS).forEach(n => { SCHOOL_KEY[logoSlug(n)] = n; });
-[['Campus', 'Haysville Campus'], ['Eisenhower', 'Goddard Eisenhower'], ['Circle', 'Towanda Circle'], ['El Dorado', 'Eldo'], ['Hutchinson', 'Hutch'],
- ['Wichita Collegiate', 'Collegiate'], ['Andover Central', 'AC'], ['Maize South', 'MSHS']].forEach(([n, a]) => { SCHOOL_KEY[logoSlug(a)] = n; });
+const SCHOOL_ALT = [['Campus', 'Haysville Campus'], ['Eisenhower', 'Goddard Eisenhower'], ['Circle', 'Towanda Circle'], ['El Dorado', 'Eldo'], ['Hutchinson', 'Hutch'],
+ ['Wichita Collegiate', 'Collegiate'], ['Andover Central', 'AC'], ['Maize South', 'MSHS']];
+SCHOOL_ALT.forEach(([n, a]) => { if (SCHOOLS[n] && !SCHOOL_KEY[logoSlug(a)]) SCHOOL_KEY[logoSlug(a)] = n; });
 function schoolAliases(){
   (logoLib.list || []).forEach(t => {
     const n = SCHOOLS[t.name] ? t.name : null; if (!n) return;
@@ -5204,6 +5212,10 @@ function schoolAliases(){
 // Every school's mascot and its default team letters (Chuck, 2026-12-07): mascots from the logo list, MaxPreps for the
 // ones it lacked; letters 1-3, never shared inside a league, nor across the AVCTL and Butler County schools.
 const SCHOOL_META = {"Andover":["Trojans","a"],"Andover Central":["Jaguars","ac"],"Arkansas City":["Bulldogs","ak"],"Campus":["Colts","c"],"Derby":["Panthers","d"],"Eisenhower":["Tigers","e"],"Goddard":["Lions","g"],"Hutchinson":["Salthawks","h"],"Maize":["Eagles","m"],"Maize South":["Mavericks","ms"],"Newton":["Railers","n"],"Salina Central":["Mustangs","sc"],"Salina South":["Cougars","ss"],"Valley Center":["Hornets","vc"],"Andale":["Indians","an"],"Augusta":["Orioles","au"],"Buhler":["Crusaders","bu"],"Circle":["Thunderbirds","ci"],"Clearwater":["Fighting Indians","cl"],"El Dorado":["Wildcats","ed"],"McPherson":["Bullpups","mc"],"Mulvane":["Wildcats","mu"],"Rose Hill":["Rockets","rh"],"Wellington":["Crusaders","w"],"Wichita Collegiate":["Spartans","wc"],"Winfield":["Vikings","wi"],"Hiawatha":["Redhawks","h"],"Holton":["Wildcats","ho"],"Jefferson West":["Tigers","jw"],"Nemaha Central":["Thunder","nc"],"Perry-Lecompton":["Kaws","pl"],"Riley County":["Falcons","rc"],"Rossville":["Bulldogs","r"],"Royal Valley":["Panthers","rv"],"Sabetha":["Bluejays","s"],"Silver Lake":["Eagles","sl"],"St Marys":["Bears","sm"],"Emporia":["Spartans","e"],"Hayden":["Wildcats","h"],"Junction City":["Blue Jays","jc"],"Manhattan":["Indians","m"],"Topeka High":["Trojans","t"],"Washburn Rural":["Junior Blues","wr"],"Cheney":["Cardinals","c"],"Halstead":["Dragons","h"],"Haven":["Wildcats","ha"],"Hesston":["Swathers","he"],"Hillsboro":["Trojans","hi"],"Hoisington":["Cardinals","ho"],"Larned":["Indians","l"],"Nickerson":["Panthers","n"],"Pratt":["Greenbacks","p"],"Smoky Valley":["Vikings","sv"],"Belle Plaine":["Dragons","bp"],"Chaparral":["Roadrunners","c"],"Conway Springs":["Cardinals","cs"],"Douglass":["Bulldogs","do"],"Garden Plain":["Owls","gp"],"Kingman":["Eagles","k"],"Medicine Lodge":["Indians","ml"],"Wichita Trinity":["Knights","wt"],"Central Plains":["Oilers","cp"],"Chase":["Kats","c"],"Ellinwood":["Eagles","e"],"Kinsley":["Coyotes","k"],"La Crosse":["Leopards","lc"],"Macksville":["Mustangs","m"],"Ness City":["Eagles","nc"],"Otis-Bison":["Cougars","ob"],"St John":["Tigers","sj"],"Victoria":["Knights","v"],"Baxter Springs":["Lions","bs"],"Columbus":["Titans","c"],"Frontenac":["Raiders","f"],"Galena":["Bulldogs","g"],"Girard":["Trojans","gi"],"Riverton":["Rams","r"],"St Mary's Colgan":["Panthers","sma"],"Bishop Miege":["Stags","bm"],"Blue Valley":["Tigers","bv"],"Blue Valley North":["Mustangs","bvn"],"Blue Valley Northwest":["Huskies","bnw"],"Blue Valley Southwest":["Timberwolves","bsw"],"Blue Valley West":["Jaguars","bvw"],"St James":["Thunder","sj"],"St Thomas Aquinas":["Saints","sta"],"Cair Paravel":["Lions","cp"],"Chase County":["Bulldogs","cc"],"Council Grove":["Braves","cg"],"Lyndon":["Tigers","l"],"Mission Valley":["Vikings","mv"],"Osage City":["Indians","oc"],"Wabaunsee":["Chargers","w"],"West Franklin":["Falcons","wf"],"Baldwin":["Bulldogs","b"],"Bonner Springs":["Braves","bs"],"Eudora":["Cardinals","e"],"Louisburg":["Wildcats","l"],"Ottawa":["Cyclones","o"],"Paola":["Panthers","p"],"Tonganoxie":["Chieftains","t"],"Cimarron":["Bluejays","c"],"Colby":["Eagles","co"],"Goodland":["Cowboys","g"],"Holcomb":["Longhorns","h"],"Hugoton":["Eagles","hu"],"Scott City":["Beavers","sc"],"Ulysses":["Tigers","u"],"Bishop Carroll":["Eagles","bc"],"Kapaun Mt Carmel":["Crusaders","kmc"],"Wichita East":["Blue Aces","we"],"Wichita Heights":["Falcons","wh"],"Wichita North":["Redhawks","wn"],"Wichita Northwest":["Grizzlies","wnw"],"Wichita South":["Titans","ws"],"Wichita Southeast":["Golden Buffaloes","wse"],"Wichita West":["Pioneers","ww"],"Bennington":["Bulldogs","b"],"Berean":["Warriors","be"],"Ell-Saline":["Cardinals","es"],"Hutch Trinity":["Celtics","ht"],"Inman":["Teutons","i"],"Marion":["Warriors","m"],"Moundridge":["Wildcats","mo"],"Remington":["Broncos","r"],"Sedgwick":["Cardinals","s"],"Sterling":["Black Bears","st"],"Wichita Central Christian":["Lions","wcc"],"Wichita Classical":["Saints","wc"],"Attica":["Bulldogs","a"],"Burrton":["Chargers","b"],"Cunningham":["Wildcats","c"],"Fairfield":["Falcons","f"],"Hutch Central Christian":["Cougars","hcc"],"Norwich":["Eagles","n"],"Pretty Prairie":["Bulldogs","pp"],"Skyline":["Thunderbirds","s"],"South Barber":["Chieftains","sb"],"Stafford":["Trojans","st"],"Elkhart":["Wildcats","e"],"Lakin":["Broncs","l"],"Southwestern Heights":["Mustangs","sh"],"Stanton County":["Trojans","sc"],"Sublette":["Larks","s"],"Syracuse":["Bulldogs","sy"],"Wichita County":["Indians","wc"],"Kansas School for the Deaf":["Jackrabbits","kd"],"St Xavier":["Bluejays","sx"],"Wichita Independent":["Panthers","wi"],"Wichita Northeast Magnet":["","wnm"],"Bishop Seabury":["Seahawks","bs"],"Bishop Ward":["Cyclones","bw"],"Kansas City Christian":["Panthers","kcc"],"Maranatha":["Eagles","m"],"Olathe Heritage Christian":["Chargers","ohc"],"Burlingame":["Bearcats","b"],"Hamilton":["","h"],"Hartford":["Jaguars","ha"],"Lebo":["Wolves","l"],"Madison":["Bulldogs","m"],"Marais des Cygnes Valley":["Trojans","mde"],"Northern Heights":["Wildcats","nh"],"Olpe":["Eagles","o"],"Waverly":["Bulldogs","w"],"Atchison":["Phoenix","a"],"Harmon":["Hawks","h"],"Highland Park":["Scots","hp"],"KC Sumner":["Sabres","ks"],"Schlagle":["Stallions","s"],"Washington":["Wildcats","w"],"Wyandotte":["Bulldogs","wy"],"Ellis":["Railroaders","e"],"Hill City":["Ringnecks","hc"],"Hoxie":["Indians","h"],"Norton":["Bluejays","n"],"Oakley":["Plainsmen","o"],"Phillipsburg":["Panthers","p"],"Plainville":["Cardinals","pl"],"Russell":["Broncos","r"],"Smith Center":["Redmen","sc"],"Thomas More Prep":["Monarchs","tmp"],"WaKeeney-Trego":["Golden Eagles","wt"],"Beloit":["Trojans","b"],"Ellsworth":["Bearcats","e"],"Lyons":["Lions","l"],"Minneapolis":["Lions","m"],"Republic County":["Buffaloes","rc"],"Sacred Heart":["Knights","sh"],"Southeast of Saline":["Trojans","ses"],"Abilene":["Cowboys","a"],"Chapman":["Fighting Irish","c"],"Clay Center":["Tigers","cc"],"Concordia":["Panthers","co"],"Marysville":["Bulldogs","m"],"Rock Creek":["Mustangs","rc"],"Wamego":["Red Raiders","w"],"Atchison County":["Tigers","ac"],"Horton":["Chargers","h"],"Jackson Heights":["Cobras","jh"],"Jefferson County North":["Chargers","jcn"],"Maur Hill-Mount":["Ravens","mhm"],"McLouth":["Bulldogs","m"],"Oskaloosa":["Bears","o"],"Pleasant Ridge":["Rams","pr"],"Riverside":["Cyclones","r"],"Troy":["Trojans","t"],"Valley Falls":["Dragons","vf"],"Lakeside":["Knights","l"],"Lincoln":["Leopards","li"],"Natoma":["Tigers","n"],"Osborne":["Bulldogs","o"],"Pike Valley":["Panthers","pv"],"Rock Hills":["Grizzlies","rh"],"St John's":["Blujays","sjs"],"Stockton":["Tigers","s"],"Sylvan-Lucas Unified":["Mustangs","slu"],"Tescott":["Trojans","t"],"Thunder Ridge":["Longhorns","tr"],"Tipton Catholic":["Blujays","tc"],"Decatur":["Red Devils","d"],"Dighton":["Hornets","di"],"Greeley County":["Jackrabbits","gc"],"Quinter":["Bulldogs","q"],"Rawlins County":["Buffaloes","rc"],"St Francis":["Indians","sf"],"Wallace County":["Wildcats","wc"],"Anderson County":["Bulldogs","ac"],"Burlington":["Wildcats","b"],"Iola":["Mustangs","i"],"Osawatomie":["Trojans","o"],"Prairie View":["Buffalos","pv"],"Santa Fe Trail":["Chargers","sft"],"Wellsville":["Eagles","w"],"Deerfield":["Spartans","d"],"Moscow":["Wildcats","m"],"Rolla":["Pirates","r"],"Argonia":["Raiders","a"],"Caldwell":["Bluejays","c"],"Cedar Vale":["Spartans","cv"],"Central Burden":["Raiders","cb"],"Dexter":["Spartans","d"],"Elk Valley":["Lions","ev"],"Flinthills":["Mustangs","f"],"Oxford":["Wildcats","o"],"Sedan":["Blue Devils","s"],"South Haven":["Cardinals","sh"],"Udall":["Eagles","u"],"West Elk":["Patriots","we"],"Chanute":["Blue Comets","c"],"Field Kindley":["Golden Tornado","fk"],"Fort Scott":["Tigers","fs"],"Independence":["Bulldogs","i"],"Labette County":["Grizzlies","lc"],"Parsons":["Vikings","p"],"Pittsburg":["Purple Dragons","pi"],"Ashland":["Blue Jays","a"],"Bucklin":["Red Aces","b"],"Hodgeman County":["Longhorns","hc"],"Ingalls":["Bulldogs","i"],"Kiowa County":["Mavericks","kc"],"Meade":["Buffaloes","m"],"Minneola":["Wildcats","mi"],"Pawnee Heights":["Tigers","ph"],"Satanta":["Indians","s"],"South Central":["Timberwolves","sc"],"South Gray":["Rebels","sg"],"Spearville":["Royal Lancers","sp"],"Gardner Edgerton":["Trailblazers","ge"],"Lawrence":["Lions","l"],"Lawrence Free State":["Firebirds","fs"],"Mill Valley":["Jaguars","mv"],"Olathe East":["Hawks","oe"],"Olathe North":["Eagles","ono"],"Olathe Northwest":["Ravens","onw"],"Olathe South":["Falcons","os"],"Olathe West":["Owls","ow"],"Shawnee Mission East":["Lancers","sme"],"Shawnee Mission North":["Bison","smn"],"Shawnee Mission Northwest":["Cougars","snw"],"Shawnee Mission South":["Raiders","sms"],"Shawnee Mission West":["Vikings","smw"],"Altoona-Midway":["Jets","am"],"Central Heights":["Vikings","ch"],"Chetopa":["Green Hornets","c"],"Colony-Crest":["Lancers","cc"],"Erie":["Red Devils","e"],"Jayhawk-Linn":["Jayhawks","jl"],"Marmaton Valley":["Wildcats","mv"],"Northeast-Arma":["Vikings","nea"],"Oswego":["Indians","o"],"Pleasanton":["Blu-Jays","p"],"Southeast (Cherokee)":["Lancers","s"],"Southern Coffey County":["Titans","scc"],"St Paul":["Indians","sp"],"Uniontown":["Eagles","u"],"Yates Center":["Wildcats","yc"],"Bluestem":["Lions","b"],"Caney Valley":["Bullpups","cv"],"Cherryvale":["Chargers","c"],"Eureka":["Tornadoes","e"],"Fredonia":["Yellow Jackets","f"],"Humboldt":["Cubs","h"],"Neodesha":["Blue Streaks","n"],"Axtell":["Eagles","a"],"Blue Valley-Randolph":["Rams","bvr"],"Centralia":["Panthers","c"],"Clifton-Clyde":["Eagles","cc"],"Doniphan West":["Mustangs","dw"],"Frankfort":["Wildcats","f"],"Hanover":["Wildcats","h"],"Linn":["Bulldogs","l"],"Onaga":["Buffaloes","o"],"Valley Heights":["Mustangs","vh"],"Washington County":["Tigers","wc"],"Basehor-Linwood":["Bobcats","bl"],"De Soto":["Wildcats","ds"],"Lansing":["Lions","l"],"Leavenworth":["Pioneers","le"],"Piper":["Pirates","p"],"Seaman":["Vikings","s"],"Shawnee Heights":["T-Birds","sh"],"Spring Hill":["Broncos","shi"],"Topeka West":["Chargers","tw"],"Turner":["Golden Bears","t"],"Dodge City":["Red Demons","dc"],"Garden City":["Buffaloes","gc"],"Great Bend":["Panthers","gb"],"Hays":["Indians","h"],"Liberal":["Redskins","l"],"Brewster":["Bulldogs","b"],"Cheylin":["Cougars","c"],"Golden Plains":["Bulldogs","gp"],"Logan":["Trojans","l"],"Northern Valley":["Huskies","nv"],"Palco":["Roosters","p"],"Triplains":["Vikings","t"],"Weskan":["Coyotes","w"],"Western Plains":["Bobcats","wp"],"Wheatland-Grinnell":["Thunderhawks","wg"],"Canton-Galva":["Eagles","cg"],"Centre":["Cougars","c"],"Elyria Christian":["Eagles","ec"],"Goessel":["Bluebirds","g"],"Herington":["Railers","h"],"Hope":["Heat","ho"],"Little River":["Redskins","lr"],"Peabody-Burns":["Warriors","pb"],"Solomon":["Gorillas","s"],"Wakefield":["Bombers","w"],"White City":["Heat","wc"]};   // school → [mascot, letters]
+// A school's class: one for the school in Kansas ("4A"); in Missouri boys and girls are classed apart, with a district each.
+const clsOf = (n, sx = fan.sex) => { const c = (SCHOOLS[n] || {}).cls; return !c ? '' : typeof c !== 'object' ? c : c[sx] ? `Class ${c[sx][0]}` : ''; };
+const clsLong = n => { const c = (SCHOOLS[n] || {}).cls; return !c ? '' : typeof c !== 'object' ? `Class ${c}` : c[fan.sex] ? `Class ${c[fan.sex][0]} | District ${c[fan.sex][1]}` : ''; };
+const hasSide = n => { const c = (SCHOOLS[n] || {}).cls; return !c || typeof c !== 'object' || !!c[fan.sex]; };   // the school has a team on this side
 const schoolMeta = name => SCHOOL_META[SCHOOLS[name] ? name : (schoolOf(name) || '')] || null;
 const schoolMascot = name => { const m = schoolMeta(name); return (m && m[0]) || ''; };
 const schoolLetters = name => { const m = schoolMeta(name); return (m && m[1]) || ''; };
@@ -5265,7 +5277,7 @@ function schoolPicker(id, value, label){
 }
 const mySchoolLib = () => db.schools || (db.schools = {});
 const mySchoolNames = () => Object.values(mySchoolLib()).filter(s => s && !s.deleted && s.name).map(s => s.name);
-const mySchoolsDocId = () => 'schools-' + (sync.user ? sync.user.uid : '');
+const mySchoolsDocId = () => stKind('schools') + '-' + (sync.user ? sync.user.uid : '');
 let mySchoolTimer = null;
 function addMySchool(name){
   const k = logoSlug(name); if (!k || DEFAULT_TEAM_NAMES.includes(k)) return;
@@ -5279,7 +5291,7 @@ function syncMySchools(delay = 700){
   clearTimeout(mySchoolTimer);
   mySchoolTimer = setTimeout(() => {
     const {fsM, fsdb} = sync.api;
-    fsM.setDoc(fsM.doc(fsdb, COLL, mySchoolsDocId()), {owner:sync.user.uid, updated:Date.now(), public:false, kind:'my-schools',
+    fsM.setDoc(fsM.doc(fsdb, COLL, mySchoolsDocId()), {owner:sync.user.uid, updated:Date.now(), public:false, kind:stKind('my-schools'),
       json:JSON.stringify(mySchoolLib())}).catch(() => {});
   }, delay);
 }
@@ -5767,13 +5779,16 @@ async function scorerTools(appM, app){
     });
   } catch (e) {}
 }
+// Two Missouri schools' game kept on the Kansas side shows on Missouri's pages too: both names are Missouri's alone.
+const OTHER_SCHOOLS = null;
+const strayGame = OTHER_SCHOOLS && (x => ['A', 'H'].every(s => { const n = x && x.teams && x.teams[s] && x.teams[s].name, o = n && schoolOf(n); return o && !OTHER_SCHOOLS.includes(logoSlug(o)) && !OTHER_SCHOOLS.includes(logoSlug(n)); }));
 // Every shared game, live: the fan pages and the scores strip on every page read them.
 function watchPublic(fsM, fsdb){
   if (watchPublic.on) return; watchPublic.on = true;
   fsM.onSnapshot(fsM.query(fsM.collection(fsdb, COLL), fsM.where('public', '==', true)), snap => {
     const next = {}, libs = [];
-    snap.forEach(d => { const v = d.data(); if (v.kind === 'teams' && v.json){ try { libs.push({owner:v.owner, lib:JSON.parse(v.json) || {}}); } catch (e) {} return; }
-      if (v.deleted || (v.kind && v.kind !== 'game') || !v.json) return; try { const x = JSON.parse(v.json); x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
+    snap.forEach(d => { const v = d.data(); if (v.kind === stKind('teams') && v.json){ try { libs.push({owner:v.owner, lib:JSON.parse(v.json) || {}}); } catch (e) {} return; }
+      if (v.deleted || !v.json || !(ourGame(v.kind) || (strayGame && (!v.kind || v.kind === 'game')))) return; try { const x = JSON.parse(v.json); if (!ourGame(v.kind) && !strayGame(x)) return; x.id = d.id; x.updated = x.updated || v.updated; next[d.id] = x; } catch (e) {} });
     fan.remote = next; sharedLibs = libs; fan.err = ''; fan.ready = true;
     if (fan.on){ sexByGames(); renderFan(); }
     renderStrip();
@@ -5805,7 +5820,7 @@ const gameHref = x => `?game=${encodeURIComponent(x.id)}`;
 function scopeGroups(sc){
   if (sc === 'buco') return [{name:'Butler County', teams:COUNTY}];
   if (sc === 'avctl') return AV_NAMES.map(d => ({name:`Division ${d}`, teams:AVCTL_DIV[d]}));
-  return KS_LEAGUES.map(l => ({name:l.name, id:l.id, teams:l.teams.map(t => t[0])}));
+  return KS_LEAGUES.map(l => ({name:l.name, id:l.id, teams:l.teams.map(t => t[0]).filter(hasSide)})).filter(l => l.teams.length);
 }
 function leaguePicker(){
   if (fan.scope !== 'state') return '';
@@ -5922,7 +5937,7 @@ function pageTeams(){
   const sc = fan.scope, rec = records(fanGames(), sc);
   const groups = scopeGroups(sc).filter(gr => !fan.league || gr.id === fan.league);
   const card = n => { const r = recOf(rec, n), s0 = SCHOOLS[n] || {};
-    return `<a class="tm-card" href="?team=${encodeURIComponent(n)}&in=${sc}">${markFor(schoolTeam(n), 40)}<div><b>${esc(n)}</b><small>${wl(r.w, r.l)}${sc === 'state' && s0.cls ? ` · ${esc(s0.cls)}` : ''}</small></div></a>`; };
+    return `<a class="tm-card" href="?team=${encodeURIComponent(n)}&in=${sc}">${markFor(schoolTeam(n), 40)}<div><b>${esc(n)}</b><small>${wl(r.w, r.l)}${sc === 'state' && clsOf(n) ? ` · ${esc(clsOf(n))}` : ''}</small></div></a>`; };
   return fanHead(`${scopeTitle()} Teams`, leaguePicker())
     + groups.map(gr => `<section class="hcard fan-sec" id="${esc(gr.id || '')}"><h2>${esc(gr.name)}<small>${gr.teams.length}</small></h2><div class="tm-grid">${gr.teams.map(card).join('')}</div></section>`).join('');
 }
@@ -5934,7 +5949,7 @@ function pageStandings(){
       (sc === 'buco' ? 0 : pctOf(b.r.cw, b.r.cl) - pctOf(a.r.cw, a.r.cl)) || (b.r.cw - a.r.cw) || (pctOf(b.r.w, b.r.l) - pctOf(a.r.w, a.r.l)) || (b.r.w - a.r.w) || a.n.localeCompare(b.n));
     return `<section class="hcard fan-sec"><h2>${esc(gr.name)}</h2><div class="tbl-wrap"><table class="st stand">
       <thead><tr><th>Team</th>${sc === 'state' ? '<th>Class</th>' : ''}<th>${lbl}</th><th>Pct</th><th>Overall</th><th>Pct</th><th>PF</th><th>PA</th><th>Strk</th></tr></thead>
-      <tbody>${rows.map(({n, r}) => `<tr><td>${teamLink(n, 24, sc)}</td>${sc === 'state' ? `<td>${esc((SCHOOLS[n] || {}).cls || '')}</td>` : ''}
+      <tbody>${rows.map(({n, r}) => `<tr><td>${teamLink(n, 24, sc)}</td>${sc === 'state' ? `<td>${esc(clsOf(n))}</td>` : ''}
         <td>${wl(r.cw, r.cl)}</td><td>${pctOf(r.cw, r.cl).toFixed(3).replace(/^0/, '')}</td><td>${wl(r.w, r.l)}</td><td>${pctOf(r.w, r.l).toFixed(3).replace(/^0/, '')}</td>
         <td>${r.pf}</td><td>${r.pa}</td><td>${r.streak || '-'}</td></tr>`).join('')}</tbody></table></div></section>`;
   };
@@ -5946,7 +5961,7 @@ function pageTeam(){
     .sort((a, b) => a.day.localeCompare(b.day));
   const r = recOf(records(G, 'state'), n), c = recOf(records(G, sc), n);
   // The football site's team header (Chuck, 2026-12-11): MASCOT | CLASS | LEAGUE, then Overall / Home / Away and points a game.
-  const sub = [schoolMascot(n), s0 && s0.cls ? `Class ${s0.cls}` : '', avDiv(n) ? `AVCTL-${avDiv(n)}` : s0 ? s0.league : ''].filter(Boolean).join(' | ').toUpperCase();
+  const sub = [schoolMascot(n), clsLong(n), avDiv(n) ? `AVCTL-${avDiv(n)}` : s0 ? s0.league : ''].filter(Boolean).join(' | ').toUpperCase();
   const ha = {hw:0, hl:0, aw:0, al:0, gp:0, pf:0, pa:0};
   G.filter(x => x.final).forEach(x => {
     const side = x.sch.A === n || x.x.teams.A.name === n ? 'A' : 'H', o = side === 'A' ? 'H' : 'A', us = x.st.score[side], them = x.st.score[o];
@@ -6020,7 +6035,7 @@ function homeBoard(){
   return `<section class="hcard"><div class="ms-top"><h2 class="ms-hd">${SEX_NAME[fan.sex]} Scoreboard</h2>${sexSwitch()}</div><div class="ms-grid">${G.map(game).join('')}</div><a class="ms-all" href="?scores=state">Complete scoreboard</a></section>`;
 }
 const homeLinks = () => [['Butler County Scoreboard', '?scores=buco', 'board'], ['Butler County Stats', '?stats=buco', 'stand'], ['AVCTL Scoreboard', '?scores=avctl', 'board'], ['AVCTL Standings', '?standings=avctl', 'stand'],
-  ['AVCTL Stats', '?stats=avctl', 'stand'], ['State Scoreboard', '?scores=state', 'board'], ['State Standings', '?standings=state', 'stand'], ['State Stats', '?stats=state', 'stand'], ['Game Tracker', './', 'pen'],
+  ['AVCTL Stats', '?stats=avctl', 'stand'], ['State Scoreboard', '?scores=state', 'board'], ['State Standings', '?standings=state', 'stand'], ['State Stats', '?stats=state', 'stand'], ['Game Tracker', './', 'pen'], ['Missouri Basketball', '/mo/?home', 'board'],
   ['Football Stats', 'https://stats.kansasmediarankings.com/', 'ext'], ['Media Rankings', 'https://kansasmediarankings.com/', 'ext'], ['Pick ’Em', 'https://picks.kansasmediarankings.com', 'ext']];
 function pageHome(){
   const links = homeLinks();
