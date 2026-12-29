@@ -4209,6 +4209,15 @@ addEventListener('popstate', () => {
 
 /* ---------- live look-in: ?game=<id> shows a shared game, read-only ---------- */
 const LIVE_ID = new URLSearchParams(location.search).get('game') || new URLSearchParams(location.search).get('live');
+// A shared link to a game between two Missouri schools opens on Missouri's side, wherever the game is kept (Chuck, 2026-12-29).
+let moNames = null;
+async function moGame(x){
+  const names = ['A', 'H'].map(s => (x.teams && x.teams[s] && x.teams[s].name) || '');
+  if (names.some(n => !n || schoolOf(n))) return false;                       // a Kansas school is in it
+  if (!moNames) moNames = fetch('/mo/names.json', {signal:AbortSignal.timeout(4000)}).then(r => r.ok ? r.json() : []).then(l => new Set(l)).catch(() => new Set());
+  const set = await moNames;
+  return names.every(n => set.has(logoSlug(n)) || set.has(logoSlug(n).replace(/-(girls|boys|g|b|hs|high-school)$/, '')));
+}
 async function startViewer(id){
   ui.viewer = true; document.body.classList.add('viewer');
   const tab0 = new URLSearchParams(location.search).get('tab');
@@ -4225,11 +4234,12 @@ async function startViewer(id){
     if (scorerDevice()) viewer.user = await firstUser(app);
   } catch (e) { return viewerMessage('Can’t reach the live game. Check your connection and reload.'); }
   const gone = () => viewerMessage('This game isn’t being shared right now.');
-  fsM.onSnapshot(fsM.doc(fsdb, COLL, id), snap => {
+  fsM.onSnapshot(fsM.doc(fsdb, COLL, id), async snap => {
     const d = snap.exists() ? snap.data() : null, u = viewer.user;
     if (!d || d.deleted || (!d.public && !(u && (u.uid === ADMIN_UID || u.uid === d.owner)))) return gone();
     if (SITE_ST === 'ks' && d.kind === 'game-mo') return location.replace('/mo/' + location.search);
     let game; try { game = JSON.parse(d.json); } catch (e) { return; }
+    if (SITE_ST === 'ks' && await moGame(game)) return location.replace('/mo/' + location.search);
     g = game; $('#tabs').hidden = false;
     refresh(); viewerTools(id);
   }, gone);
@@ -4238,13 +4248,16 @@ async function startViewer(id){
 // On a game's own page: Edit, only for its scorer, signed in on the device where the game is kept.
 function viewerTools(id){
   const el = $('#vbtns'); if (!el) return;
-  let mine = false;
+  let mine = false, at = location.pathname;
+  const kept = k => { const d = JSON.parse(localStorage.getItem(k) || 'null'); return !!(d && d.games && d.games[id]); };
   try {
-    const d = JSON.parse(localStorage.getItem(STORE) || 'null');
-    mine = localStorage.getItem('hoops.scorer') === '1' && !!(d && d.games && d.games[id]);
+    if (localStorage.getItem('hoops.scorer') === '1'){
+      mine = kept(STORE);
+      if (!mine && SITE_ST !== 'ks' && kept('hoops.v1')){ mine = true; at = '/'; }   // kept on the Kansas side: edited there
+    }
   } catch (e) {}
   el.hidden = !mine;
-  el.innerHTML = mine ? `<a class="abtn" href="${esc(location.pathname)}?edit=${encodeURIComponent(id)}">Edit</a>` : '';
+  el.innerHTML = mine ? `<a class="abtn" href="${esc(at)}?edit=${encodeURIComponent(id)}">Edit</a>` : '';
 }
 function viewerMessage(msg){
   g = null;
