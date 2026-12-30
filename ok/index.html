@@ -1131,7 +1131,7 @@ body.viewer .pl:hover{background:none}
     <div class="navlinks">
       <a class="navlink" data-nav="home" href="?home">Home</a>
       <button type="button" class="navlink navdrop" data-drop="state" aria-haspopup="true" aria-expanded="false" aria-controls="navmenu">Oklahoma<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-      <a class="navlink" data-nav="otherstate" href="/?home">Kansas</a>
+      
       <a class="navlink" data-nav="tracker" href="./">Game Tracker</a>
     </div>
     <div class="navmenu" id="navmenu" role="menu" hidden></div>
@@ -5833,7 +5833,7 @@ function homeBoard(){
   return `<section class="hcard"><div class="ms-top"><h2 class="ms-hd">${SEX_NAME[fan.sex]} Scoreboard</h2>${sexSwitch()}</div><div class="ms-grid">${G.map(game).join('')}</div><a class="ms-all" href="?scores=state">Complete scoreboard</a></section>`;
 }
 const homeLinks = () => [['Scoreboard', '?scores=state', 'board'], ['Standings', '?standings=state', 'stand'], ['Player Stats', '?stats=state', 'stand'], ['Team Stats', '?stats=state&view=teams', 'stand'],
-  ['Teams', '?teams=state', 'stand'], ['Game Tracker', './', 'pen'], ['Kansas Basketball', '/?home', 'board']];
+  ['Teams', '?teams=state', 'stand'], ['Game Tracker', './', 'pen']];
 const howToTrack = () => `<section class="hcard hm-how" id="how"><span class="h-eyebrow">How it works</span><h2 class="h-sec">How to track a game</h2>
       <p>Anyone can keep stats. All it takes is a phone or a laptop, a roster if you can get one, and a view of the floor. You log what happened on each possession; the site does the math.</p>
       <p><b>You keep stats on both teams, not just yours.</b> One person tracks the whole game, every play by either side, and that one game gives both schools their box score, their team stats and their season numbers.</p>
