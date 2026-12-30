@@ -1085,11 +1085,7 @@ body.viewer .pl:hover{background:none}
 
 .nh h1{margin:9px 0 10px;font:800 26px/1.15 var(--sans);letter-spacing:-.015em;color:#111}.nh h2.h-rail{font-size:18px;margin:0 0 4px}.nh h2.card-title{font:700 17px/1.2 var(--cond)}
 .nh-ql,.nh-right .hcard{padding:16px 18px}.nh .ms-hd{font:800 18px/1.2 var(--sans);text-transform:none;letter-spacing:0}.ms-grid{grid-template-columns:minmax(0,1fr)}.nh .ms-st{width:74px}.nh .ms-game{border-top:1px solid var(--line-2)}.nh .ms-game:first-child{border-top:0}
-.nc-hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;padding:4px 0 20px;color:#111;text-decoration:none}
-.nc-t{display:flex;align-items:center;gap:14px;min-width:0}.nc-t:last-child{flex-direction:row-reverse}.nc-t b{font:700 19px/1.2 var(--sans);min-width:0}.nc-t strong{margin-left:auto;font:700 34px/1 var(--sans);font-variant-numeric:tabular-nums}.nc-t:last-child strong{margin:0 auto 0 0}.nc-t.lose b,.nc-t.lose strong{color:var(--muted)}
-.nc-st{text-align:center;font:700 15px/1.2 var(--sans)}.nc-st.live{color:#D6301E}.nc-st small{display:block;margin-top:5px;font:400 13px/1.2 var(--sans);color:var(--muted)}
-.nc-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}.nc-cards .card{margin:0}.nc-col{display:grid;gap:16px;grid-template-rows:auto 1fr}.nc-cards .wp-card{pointer-events:none}
-@media (max-width:1000px){.nh-top{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"hero right" "how right" "ql right"}.nh-row{display:flex;overflow-x:auto;scrollbar-width:none}.nh-tm{flex:0 0 116px}.nh-3,.nh-2,.nc-cards{grid-template-columns:1fr;gap:26px}.nc-cards{gap:14px}}
+@media (max-width:1000px){.nh-top{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"hero right" "how right" "ql right"}.nh-row{display:flex;overflow-x:auto;scrollbar-width:none}.nh-tm{flex:0 0 116px}.nh-3,.nh-2{grid-template-columns:1fr;gap:26px}}
 @media (max-width:820px){.nh-top{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "how" "right" "ql"}.navbar .navlinks{overflow-x:auto;min-width:0}}
 @media (max-width:640px){
   .top-in{grid-template-columns:40px minmax(0,1fr) auto auto;padding:0 12px;min-height:58px;gap:0 8px}.topbar .mark{justify-self:center}.topbar .mark{padding:8px 0}.topbar .mark img{height:40px}
@@ -1100,7 +1096,7 @@ body.viewer .pl:hover{background:none}
   .navlinks{margin:0 -12px;padding:0 4px;height:44px;overflow-x:auto;scrollbar-width:none}.navlink,.navlink.navdrop{padding-left:11px;padding-right:11px;font-size:14.5px}
   .scores-in{padding:8px 10px}.sc-game{width:132px;padding:7px 10px}.sc-wk select{max-width:104px;padding-left:10px}.sc-full{display:none}.sc-day{padding:0 10px}
   .fan-hd{padding:4px 2px 0;border-radius:0}.fan-hd h1{font-size:22px}
-  .nh h1{font-size:22px}.nh-art{padding:28px 18px}.nh-top{gap:14px;padding-top:4px}.nh-sec{padding:22px 0}.nc-hd{gap:10px}.nc-t,.nc-t:last-child{flex-direction:column;gap:7px;text-align:center}.nc-t strong,.nc-t:last-child strong{margin:0;font-size:28px}.nc-t b{font-size:14.5px}
+  .nh h1{font-size:22px}.nh-art{padding:28px 18px}.nh-top{gap:14px;padding-top:4px}.nh-sec{padding:22px 0}
 }
 @media (max-width:640px){.gitem:has(.acts>:nth-child(3)){grid-template-columns:minmax(0,1fr);gap:10px}}
 </style>
@@ -6241,19 +6237,7 @@ const howToTrack = () => `<section class="hcard hm-how" id="how"><span class="h-
         <tr><td><code>ed tmo60</code> · <code>eoq</code></td><td>Timeout / end of the quarter</td></tr>
         <tr><td><code>ed 22 makes a 3 assisted by ed 5</code></td><td>Or write it out, several plays to a line</td></tr>
       </tbody></table></div></section>`;
-// ---------- the home page in the Bluestem / CBS layout: how to track, the scoreboard, the newest Gamecast, teams, leaders, standings ----------
-const bothSexes = () => { const keep = fan.sex, out = []; ['b', 'g'].forEach(k => { fan.sex = k; fanGames().forEach(x => out.push(Object.assign(x, {sx:k}))); }); fan.sex = keep; return out; };
-const newest = (a, b) => (b.live ? 1 : 0) - (a.live ? 1 : 0) || b.day.localeCompare(a.day) || (b.x.updated || 0) - (a.x.updated || 0);
-// The newest game's own Gamecast cards, drawn from that game and set side by side
-function homeCast(x){
-  const T = s => x.sch[s] ? schoolTeam(x.sch[s]) : x.x.teams[s], sc = x.st.score, won = x.final ? (sc.A > sc.H ? 'A' : sc.H > sc.A ? 'H' : '') : '', keep = [g, R], href = gameHref(x.x);
-  let cards = '';
-  try { g = x.x; R = x.r; cards = `<div class="nc-col">${cardTrends() || ''}${cardLeaders()}</div>${cardCmp(false)}${cardWinProb()}`; } catch (e) { cards = ''; } finally { [g, R] = keep; }
-  cards = cards.replace(/<button([^>]*?) data-tab="(\w+)"([^>]*)>([\s\S]*?)<\/button>/g, (m, a, t, c, l) => `<a class="linkbtn2" href="${href}&tab=${t}">${l}</a>`);
-  const side = s => `<span class="nc-t${won && won !== s ? ' lose' : ''}">${markFor(T(s), 52)}<b>${esc(x.sch[s] || x.x.teams[s].name)}</b><strong>${sc[s]}</strong></span>`;
-  return `<section class="nh-sec"><div class="nh-sh"><h2>Gamecast</h2><a href="${href}">Full Gamecast</a></div>
-    <a class="nc-hd" href="${href}">${side('A')}<span class="nc-st${x.live ? ' live' : ''}">${esc(x.status)}<small>${SEX_NAME[x.sx]} · ${esc(dayLabel(x.day))}</small></span>${side('H')}</a><div class="nc-cards">${cards}</div></section>`;
-}
+// ---------- the home page in the Bluestem / CBS layout: how to track, the scoreboard, teams, leaders, standings (no Gamecast: Chuck took it off) ----------
 function homeTable(title, href, head, rows){
   return `<div><div class="nh-sh"><h2>${esc(title)}</h2><a href="${href}">More</a></div><table class="nh-t"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -6269,7 +6253,7 @@ function homeTop(){
     <aside class="nh-right">${homeBoard()}<section class="hcard nh-gets"><h2 class="h-rail">${hIcon('board')}Every game you track gets</h2><dl>${gets.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></section></aside></div>`;
 }
 function pageHome(){
-  const all = bothSexes().filter(x => (x.final || x.live) && !x.x.box && x.x.plays && x.x.plays.length > 20).sort(newest), lead = all[0], g0 = fan.sex === 'g' ? 'girls' : 'boys';
+  const g0 = fan.sex === 'g' ? 'girls' : 'boys';
   const G = fanGames(), sc = SITE_ST === 'ks' ? 'buco' : 'state', rec = records(G, sc), groups = scopeGroups(sc);
   const tiles = groups[0] ? groups[0].teams.slice(0, 10) : [];
   const {P} = seasonLines(G), known = P.filter(p => p.known);
@@ -6279,7 +6263,7 @@ function pageHome(){
     gr.teams.map(n => ({n, r:recOf(r, n)})).sort((a, b) => pctOf(b.r.w, b.r.l) - pctOf(a.r.w, a.r.l) || b.r.w - a.r.w || a.n.localeCompare(b.n)).slice(0, 8)
       .map(({n, r}) => `<tr><td>${teamLink(n, 24, s)}</td><td class="r">${wl(r.cw, r.cl)}</td><td class="r b">${wl(r.w, r.l)}</td></tr>`).join('')); };
   if (!fan.ready) return `<div class="nh">${homeTop()}</div>`;
-  return `<div class="nh">${homeTop()}${lead ? homeCast(lead) : ''}
+  return `<div class="nh">${homeTop()}
     <section class="nh-sec"><div class="nh-sh"><h2>${esc(sc === 'buco' ? 'Butler County' : groups[0].name)}</h2>${sexSwitch()}</div><div class="nh-row" style="--n:${tiles.length}">${tiles.map(n => { const r = recOf(rec, n); return `<a class="nh-tm" href="?team=${encodeURIComponent(n)}&in=${sc}&g=${g0}"><span class="b">${markFor(schoolTeam(n), 68)}</span><b>${esc(n)}</b><i>${wl(r.w, r.l)}</i></a>`; }).join('')}</div></section>
     ${known.length ? `<section class="nh-sec nh-3">${lead3('Points', 'ppg', p => per(p.pts, p.gp), p => p.pts > 0)}${lead3('Rebounds', 'rpg', p => per(p.reb, p.gpf), p => p.gpf && p.reb > 0)}${lead3('Assists', 'apg', p => per(p.ast, p.gpf), p => p.gpf && p.ast > 0)}</section>` : ''}
     ${SITE_ST === 'ks' ? `<section class="nh-sec nh-2">${scopeGroups('avctl').slice(0, 2).map(gr => stand('avctl', gr, gr.name.startsWith('AVCTL') ? gr.name : `AVCTL ${gr.name}`)).join('')}</section>` : ''}</div>`;
