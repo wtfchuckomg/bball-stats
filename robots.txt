@@ -2,4 +2,4 @@ User-agent: *
 Disallow: /embed/
 Disallow: /*?edit=
 
-Sitemap: https://bball.kansasmediarankings.com/sitemap.xml
+Sitemap: https://bball.pressrowlive.com/sitemap.xml
