@@ -1124,7 +1124,6 @@ body.viewer .pl:hover{background:none}
         <button class="abtn" data-open="teams">Teams</button>
         <button class="abtn adminonly" data-open="others">All Games</button>
         <button class="abtn" data-open="setup">Setup</button>
-        <button class="abtn" data-open="export">Export</button>
       </div>
     </div>
     <details class="allst" id="allst"><summary>All Stats<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></summary><nav class="allst-m" aria-label="All stats"><b>Football</b><a href="https://stats.kansasmediarankings.com/">Kansas</a><a href="https://avctlstats.com/">AVCTL</a><b>Basketball</b><a href="https://bball.kansasmediarankings.com/?home" class="on" aria-current="page">Kansas</a><a href="https://bball.kansasmediarankings.com/mo/?home">Missouri</a><b>Tournaments</b><a href="https://chaneymedia.org/bluestem-classic/">Bluestem Classic</a><a href="https://chaneymedia.org/lady-cat-classic/">Lady Cat Classic</a></nav></details>
@@ -2214,9 +2213,9 @@ function editClock(){
 function padHtml(){
   const st = R.st, ru = R.ru, editing = ui.editing != null;
   if (g.box) return `<div class="final-card"><b>Final</b><div>${esc(g.teams.A.name)} ${st.score.A}, ${esc(g.teams.H.name)} ${st.score.H}</div><p class="hint">Entered from a box score.</p>
-    <div class="line"><button class="btn" data-open="boxedit">Edit the box score</button><button class="btn" data-open="export">Export</button><button class="btn primary" data-open="new">New game</button></div></div>`;
+    <div class="line"><button class="btn" data-open="boxedit">Edit the box score</button><button class="btn primary" data-open="new">New game</button></div></div>`;
   if (st.final && !editing) return `<div class="final-card"><b>Final</b><div>${esc(g.teams.A.name)} ${st.score.A}, ${esc(g.teams.H.name)} ${st.score.H}</div>
-    <div class="line"><button class="btn" data-open="export">Export</button><button class="btn" data-reopen>Reopen the game</button><button class="btn primary" data-open="new">New game</button></div></div>`;
+    <div class="line"><button class="btn" data-reopen>Reopen the game</button><button class="btn primary" data-open="new">New game</button></div></div>`;
   const {key} = quickTeams(), a = key.A, h = key.H;
   // the possession arrow: who won the tip to start, and who inbounds to start each period
   const last = g.plays[g.plays.length - 1];
@@ -2446,7 +2445,7 @@ const LOCKED_DLG = ['new', 'box', 'boxedit'];
 function openDialog(kind){
   if (signedOutLock() && (LOCKED_DLG.includes(kind) || (kind === 'setup' && !(g && g.sample)))){ toast('Sign in to keep stats'); kind = 'games'; }
   ui.dlg = kind; ui.confirm = null;
-  dlg().innerHTML = kind === 'games' ? dlgGames() : kind === 'teams' ? dlgTeams() : kind === 'export' ? dlgExport() : kind === 'share' ? dlgShare() : kind === 'team' ? dlgTeam(ui.teamKey) : kind === 'filter' ? dlgFilter(ui.filterKind)
+  dlg().innerHTML = kind === 'games' ? dlgGames() : kind === 'teams' ? dlgTeams() : kind === 'share' ? dlgShare() : kind === 'team' ? dlgTeam(ui.teamKey) : kind === 'filter' ? dlgFilter(ui.filterKind)
     : kind === 'box' ? dlgBox(null) : kind === 'boxedit' ? dlgBox(g) : kind === 'others' ? dlgOthers() : dlgSetup(kind === 'new');
   if (kind === 'teams') filterTeams();
   if (!dlg().hasAttribute('open')) showDialog();
@@ -2520,7 +2519,7 @@ function dlgGames(){
       <div class="meta">${esc(x.teams.A.name)} at ${esc(x.teams.H.name)} · ${gameDay(x).toLocaleDateString()} · ${r.st.final ? 'Final' : perName(r.st.per, r.ru)} · ${x.box ? 'box score' : plural2(x.plays.length, 'play')}</div></div>
       <div class="acts">${x.id !== g.id ? `<button class="btn small" data-open-game="${x.id}">Open</button>` : ''}<button class="btn small danger" data-del-game="${x.id}">${ui.confirm === 'g:' + x.id ? 'Tap again' : 'Delete'}</button></div></div>`; }).join('');
   return `${dlgHead('Games')}<div class="dlg-bd">${syncBlock()}${isAdmin() ? '<div class="line"><button class="btn small" data-open="others">All Games (every scorer)</button></div>' : ''}<div class="grp"><h3>Games</h3><div class="glist">${items}</div></div>
-    <p class="hint">Every game is saved in this browser${sync.user ? ' and to your Google account' : ''}. Export makes a backup you can keep anywhere.</p></div>
+    <p class="hint">Every game is saved in this browser${sync.user ? ' and to your Google account' : ''}.</p></div>
     <div class="dlg-ft"><button class="btn" data-open="box">Enter a box score</button><button class="btn primary" data-open="new">New game</button></div>`;
 }
 
@@ -2624,20 +2623,6 @@ function dlgShare(){
       <div class="line"><button class="btn small" data-copy="x-link">Copy link</button><a class="btn small" href="${esc(link)}" target="_blank" rel="noopener">Open the viewer</a></div>
       <p class="hint">Viewers see any roster names you’ve entered. Turning the link off stops it working right away.</p>` : ''}`;
   return `${dlgHead('Share live')}<div class="dlg-bd">${body}</div>`;
-}
-function dlgExport(){
-  return `${dlgHead('Export')}<div class="dlg-bd">
-    <div class="grp"><h3>Excel workbook</h3><p class="hint">Line score, scoring plays, both box scores, team stats and the full play-by-play, one sheet each.</p>
-      <div class="line">${framed ? '<span class="hint">Excel downloads work on your own site.</span>' : '<button class="btn small primary" data-xlsx>Download Excel file</button>'}</div></div>
-    <div class="grp"><h3>Box score and play-by-play</h3><textarea class="inp num" id="x-txt" rows="8" readonly style="font:13px/1.35 var(--mono)">${esc(summaryText())}</textarea>
-      <div class="line"><button class="btn small" data-copy="x-txt">Copy text</button></div></div>
-    <div class="grp"><h3>Stat sheet</h3><div class="line"><button class="btn small" data-print="sheet">Print</button><button class="btn small" data-print="sheet-pdf">PDF</button><button class="btn small" data-print="sheet-jpg">JPEG</button></div></div>
-    ${hasBook() ? `<div class="grp"><h3>Full book</h3><div class="line"><button class="btn small" data-print="book">Print</button><button class="btn small" data-print="book-pdf">PDF</button></div></div>` : ''}
-    <div class="grp"><h3>Back up this game</h3><p class="hint">A backup restores the game on any device through Import below.</p>
-      <div class="line">${framed ? '' : '<button class="btn small" data-download>Download backup</button>'}<button class="btn small" data-copy="x-json">Copy backup text</button></div>
-      <textarea class="inp" id="x-json" rows="3" readonly hidden>${esc(JSON.stringify(g))}</textarea></div>
-    <div class="grp"><h3>Import a game</h3><textarea class="inp" id="x-imp" rows="3" placeholder="Paste a backup here"></textarea>
-      <div class="line"><button class="btn small" data-import>Import pasted text</button><label class="btn small">Choose file<input type="file" id="x-file" accept=".json,application/json" hidden></label></div></div></div>`;
 }
 function copyFrom(id){
   const el = $('#' + id), text = el.value;
@@ -3133,7 +3118,7 @@ document.addEventListener('click', e => {
   if (d.filter || d.freset) return;   // the play-by-play filters, handled with the views
   if ('print' in d) return printPick(d.print, b);   // anyone: the game page's Print (a menu: stat sheet or the book)
   if (ui.viewer) return;
-  if (d.open && ['share', 'setup', 'export'].includes(d.open)) return openBar(d.open);
+  if (d.open && ['share', 'setup'].includes(d.open)) return openBar(d.open);
   if (d.open){ if (d.open === 'new' && g.sample && !ui.start){ /* fine */ } return openDialog(d.open); }
   if (d.qkey) return insertKey(d.qkey);
   if (b.id === 'qrec') return recordQuick();
@@ -4302,9 +4287,9 @@ function friendlySync(e){
   if (code.includes('cancelled') || code.includes('popup-closed')) return '';
   return e?.message || 'Something went wrong with sync.';
 }
-// the bar's game tools with no real game open (the start screen's demo game): Setup starts one, Share and Export ask for one
+// the bar's game tools with no real game open (the start screen's demo game): Setup starts one, Share asks for one
 function openBar(k){
-  if (['share', 'setup', 'export'].includes(k) && (!g || g.sample)){
+  if (['share', 'setup'].includes(k) && (!g || g.sample)){
     if (k === 'setup') return openDialog('new');
     toast('Open or start a game first'); return openDialog('games');
   }
@@ -5934,7 +5919,7 @@ function lgTabs(){
 
 /* ---------- the pages ---------- */
 // On a scorer's device the second bar keeps its tools on every page, as on the football site: Synced (who is signed
-// in), Share, Games, Setup, Export, and All Games for the admin. Each opens the tracker with that window.
+// in), Share, Games, Setup, and All Games for the admin. Each opens the tracker with that window.
 function scorerDevice(){ try { return localStorage.getItem('hoops.scorer') === '1'; } catch (e) { return false; } }
 const viewer = {user:null};
 // The signed-in user on this page, once sign-in has said who it is (or nobody, after 8 seconds).
@@ -5952,7 +5937,7 @@ async function scorerTools(appM, app){
   document.body.classList.add('scorer');
   const box = document.querySelector('.navtools .abtns'), syncEl = $('#sync');
   // the same buttons on every page, the tracker's included (Chuck, 2026-12-18: "these should be the same at all times")
-  const links = admin => [['share', 'Share'], ['games', 'Games'], ['teams', 'Teams'], ...(admin ? [['others', 'All Games']] : []), ['setup', 'Setup'], ['export', 'Export']]
+  const links = admin => [['share', 'Share'], ['games', 'Games'], ['teams', 'Teams'], ...(admin ? [['others', 'All Games']] : []), ['setup', 'Setup']]
     .map(([k, l]) => `<a class="abtn" href="./?open=${k}">${l}</a>`).join('');
   if (box) box.innerHTML = links(false);
   try {
@@ -6481,7 +6466,7 @@ else {
   if (EDIT_ID){ history.replaceState(null, '', location.pathname); ui.pinned = 'edit'; if (!db.games[EDIT_ID]) sync.editId = EDIT_ID; }   // not here yet: it opens once the account is read
   // ?open=games (from another page's bar): that window, once the page is up (All Games waits for the sign-in)
   const OPEN = new URLSearchParams(location.search).get('open');
-  if (['games', 'teams', 'setup', 'share', 'export', 'others'].includes(OPEN)){
+  if (['games', 'teams', 'setup', 'share', 'others'].includes(OPEN)){
     history.replaceState(null, '', location.pathname);
     let tries = 0;
     const go = () => { if (OPEN === 'others' && !sync.user && tries++ < 30) return setTimeout(go, 500); openBar(OPEN); };
