@@ -1169,7 +1169,7 @@ html[data-theme="dark"] .nh-hero{border-color:#33373D}
       </div>
     </div>
     <button type="button" class="lookbtn" id="lookbtn" aria-label="Dark or light"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.900v2.6M2.500 12h2.600M18.900 12h2.600M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M18.700 5.300l-1.800 1.800M7.100 16.900l-1.800 1.800"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.300A8.300 8.300 0 0 1 9.700 4a8.300 8.300 0 1 0 10.300 10.300z"/></svg></button>
-    <details class="allst" id="allst"><summary>States<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></summary><nav class="allst-m" aria-label="States"><a href="/co/?home">Colorado</a><a href="/?home">Kansas</a><a href="/mo/?home">Missouri</a><a href="/ne/?home">Nebraska</a><a href="/ok/?home">Oklahoma</a><a href="/tx/?home" class="on" aria-current="page">Texas</a><a href="/ut/?home">Utah</a></nav></details>
+    <details class="allst" id="allst"><summary>States<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></summary><nav class="allst-m" aria-label="States"><a href="/co/?home">Colorado</a><a href="/?home">Kansas</a><a href="/mo/?home">Missouri</a><a href="/ne/?home">Nebraska</a><a href="/oh/?home">Ohio</a><a href="/ok/?home">Oklahoma</a><a href="/tx/?home" class="on" aria-current="page">Texas</a><a href="/ut/?home">Utah</a></nav></details>
   </div>
 </div></div>
 <nav class="navbar" aria-label="Press Row Live pages">
@@ -2133,7 +2133,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt
 const SITE_ST = 'tx';
 // The states with a side: name, the tag an out-of-state school wears, and the ways to type it.
 const STATES = {ks:['Kansas', '(Kan.)', 'ks|kan|kans|kansas'], mo:['Missouri', '(Mo.)', 'mo|missouri'], ne:['Nebraska', '(Neb.)', 'ne|neb|nebr|nebraska'],
-  ok:['Oklahoma', '(Okla.)', 'ok|okla|oklahoma'], co:['Colorado', '(Colo.)', 'co|colo|colorado'], tx:['Texas', '(Texas)', 'tx|tex|texas'], ut:['Utah', '(Utah)', 'ut|utah']};
+  ok:['Oklahoma', '(Okla.)', 'ok|okla|oklahoma'], co:['Colorado', '(Colo.)', 'co|colo|colorado'], tx:['Texas', '(Texas)', 'tx|tex|texas'], ut:['Utah', '(Utah)', 'ut|utah'], oh:['Ohio', '(Ohio)', 'oh|ohio']};
 const stBase = st => st === 'ks' ? '/' : `/${st}/`;                                        // where a state's side is
 const stStore = st => st === 'ks' ? 'hoops.v1' : `hoops-${st}.v1`;                         // and what it keeps on the device
 const kindSt = k => !k || k === 'game' ? 'ks' : (m => m && STATES[m[1]] ? m[1] : '')(/^game-([a-z]{2})$/.exec(k));   // the side a saved game is kept on
