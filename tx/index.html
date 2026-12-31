@@ -2508,8 +2508,17 @@ function closeDialog(){
   d.classList.remove('fallback'); ui.dlg = null;
 }
 // A made-up or practice game (Chuck, 2026-12-30): off the scoreboards and out of the stats, at the final too. finalLive says it already had its turn.
-const privateBox = () => '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font:500 14px/1.3 var(--sans)"><input type="checkbox" id="s-private"> Keep this game private</label>';
-const startsAs = () => $('#s-private') && $('#s-private').checked ? {share:false, finalLive:true} : {share:true};
+const privateBox = () => quietNow() ? '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font:500 14px/1.3 var(--sans)"><input type="checkbox" id="s-public"> Make this game public: on the scoreboard and in the stats and records</label>'
+  : '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font:500 14px/1.3 var(--sans)"><input type="checkbox" id="s-private"> Keep this game private</label>';
+const isOn = id => !!($(id) && $(id).checked);
+const startsPrivate = () => quietNow() ? !isOn('#s-public') : isOn('#s-private');
+const startsAs = () => startsPrivate() ? {share:false, finalLive:true} : {share:true};
+// While the app is being tested (Chuck, 2026-12-30: "the basketball should be offline as well … we'll turn them back on on
+// Jan. 4"): between these dates a new game, box score or import is private until someone marks it public, stays private at
+// the final, and its rosters aren't shared. From Jan. 4 new games start public again by themselves.
+const QUIET_FROM = new Date(2026, 11, 30).getTime(), QUIET_UNTIL = new Date(2027, 0, 4).getTime();
+const quietNow = () => { const t = Date.now(); return t >= QUIET_FROM && t < QUIET_UNTIL; };
+const quietGame = x => !!x && x.share === false && (x.created || 0) >= QUIET_FROM && x.created < QUIET_UNTIL;   // a private one made then
 function dlgSetup(isNew){
   const src = isNew ? {teams:{A:{name:'', mascot:'', abbr:'', color:'#1F4E9C', roster:{}, rec:''}, H:{name:'', mascot:'', abbr:'', color:'#B0151B', roster:{}, rec:''}}, set:{sex:g && !g.sample ? rulesOf(g).sex : 'b', fmt:g && !g.sample ? rulesOf(g).fmt : 'q', per:g && !g.sample ? rulesOf(g).per : 8, ot:g && !g.sample ? rulesOf(g).ot : 4}} : g;
   const ru = rulesOf(src);
@@ -2554,7 +2563,8 @@ function saveSetup(isNew){
   const trk = $('#s-track [aria-pressed="true"]'), shots = trk ? trk.dataset.track === 'shots' : !isNew && shotsOnly(g);
   if (shots) set.track = 'shots';
   const teams = {A:team('A', 'Visitors'), H:team('H', 'Home')};
-  const keptA = rememberTeam(teams.A, Date.now(), set.sex), keptH = rememberTeam(teams.H, Date.now(), set.sex);
+  const held = isNew ? quietNow() && startsPrivate() : quietGame(g);   // a practice game's rosters aren't shared
+  const keptA = !held && rememberTeam(teams.A, Date.now(), set.sex), keptH = !held && rememberTeam(teams.H, Date.now(), set.sex);
   if (keptA || keptH) syncTeams();
   const date = /^\d{4}-\d\d-\d\d$/.test(v('s-date')) ? v('s-date') : ymd(new Date());
   if (isNew){ g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set, plays:[], ...startsAs(), clk:{s:set.per * 60, run:false, at:0}}; resetUi(); }   // live from the start (Chuck, 2026-12-15)
@@ -2652,7 +2662,8 @@ function saveBox(id){
   if (!totalA && !totalH) return toast('Give the score by quarter for at least one team');
   if (box.lines.A.length !== box.lines.H.length){ const n = Math.max(box.lines.A.length, box.lines.H.length); ['A', 'H'].forEach(s => { while (box.lines[s].length < n) box.lines[s].push(0); }); }
   const date = /^\d{4}-\d\d-\d\d$/.test(v('s-date')) ? v('s-date') : ymd(new Date());
-  const keptA = rememberTeam({...teams.A, roster:{}}, Date.now(), pickedSex()), keptH = rememberTeam({...teams.H, roster:{}}, Date.now(), pickedSex());
+  const held = id && db.games[id] ? quietGame(db.games[id]) : quietNow() && startsPrivate();
+  const keptA = !held && rememberTeam({...teams.A, roster:{}}, Date.now(), pickedSex()), keptH = !held && rememberTeam({...teams.H, roster:{}}, Date.now(), pickedSex());
   if (keptA || keptH) syncTeams();
   if (id && db.games[id]){ g = db.games[id]; ['A', 'H'].forEach(k => { if (g.teams[k].starters) teams[k].starters = g.teams[k].starters; }); Object.assign(g, {teams, date, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, box}); }
   else { g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, plays:[], box, ...startsAs(), clk:{s:0, run:false, at:0}}; }
@@ -2689,7 +2700,7 @@ function download(){
 function importText(txt){
   let x; try { x = JSON.parse(txt); } catch (e) { toast('That isn’t a Press Box backup.'); return; }
   if (!x || !x.teams || !Array.isArray(x.plays)){ toast('That backup is missing its teams or plays'); return; }
-  x.id = 'g' + Date.now().toString(36); x.share = true; x.set = x.set || {fmt:'q', per:8, ot:4}; x.clk = x.clk || {s:rulesOf(x).per * 60, run:false, at:0};
+  x.id = 'g' + Date.now().toString(36); x.share = !quietNow(); if (!x.share){ x.created = Date.now(); x.finalLive = true; } x.set = x.set || {fmt:'q', per:8, ot:4}; x.clk = x.clk || {s:rulesOf(x).per * 60, run:false, at:0};
   g = x; resetUi(); save(); closeDialog(); refresh(); toast('Game imported');
 }
 /* ---------- the printed box score (Chuck, 2026-12-08: "replicate it", a DakStats printout):
@@ -3087,7 +3098,7 @@ function refresh(){
   R = ui.rp ? replay(g, ui.rp.n) : replay(g);
   // A private game goes public, quietly, once it's final (the football site's rule, 2026-10-27), once: a scorer who
   // makes it private again afterwards keeps it private.
-  if (!ui.viewer && !ui.rp && !g.sample && R.st.final && !g.finalLive){ g.finalLive = true; g.share = true; save(); }
+  if (!ui.viewer && !ui.rp && !g.sample && R.st.final && !g.finalLive && !quietGame(g)){ g.finalLive = true; g.share = true; save(); }
   ui.ctx = ui.editing != null ? replay(g, ui.editing) : R;
   $('#sample').hidden = !g.sample || !!ui.viewer;
   const sb = $('#sharebtn');
@@ -3224,7 +3235,9 @@ document.addEventListener('click', e => {
   if ('xlsx' in d) return downloadXlsx();
   if ('print' in d) return printPick(d.print, b);
   if ('import' in d) return importText($('#x-imp').value);
-  if (d.share){ g.share = d.share === 'on'; save(); refresh(); dlg().innerHTML = dlgShare(); return toast(g.share ? 'Live link is on' : 'Live link is off'); }
+  if (d.share){ const was = quietGame(g); g.share = d.share === 'on'; save();
+    if (was && g.share){ const a = rememberTeam(g.teams.A, Date.now(), sexOf(g)), h = rememberTeam(g.teams.H, Date.now(), sexOf(g)); if (a || h) syncTeams(); }   // held back while it was private
+     refresh(); dlg().innerHTML = dlgShare(); return toast(g.share ? 'Live link is on' : 'Live link is off'); }
   if ('signin' in d) return signIn();
   if ('signout' in d) return signOutSync();
   if ('sync' in d) return openDialog('games');
@@ -4718,7 +4731,7 @@ function forgetTeam(k){ teamLib()[k] = {deleted:true, name:'', updated:Date.now(
 function seedTeamLibrary(){
   let added = false;
   Object.values(db.games).forEach(x => {
-    if (x.sample) return;
+    if (x.sample || quietGame(x)) return;
     ['A', 'H'].forEach(s => { if (!teamLib()[libKey(x.teams[s].name, sexOf(x))]) added = rememberTeam(x.teams[s], x.updated || x.created || 0, sexOf(x)) || added; });
   });
   if (added) persist();
@@ -5424,7 +5437,7 @@ const seasonLabel = y => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
 // Every game this page can see: the shared ones, and this device's own (the newer copy wins).
 function fanGames(){
   const all = {...fan.remote};
-  try { Object.values(db.games || {}).forEach(x => { if (!x || x.sample || !x.teams) return; const r = all[x.id]; if (!r || (x.updated || 0) > (r.updated || 0)) all[x.id] = x; }); } catch (e) {}
+  try { Object.values(db.games || {}).forEach(x => { if (!x || x.sample || !x.teams) return; if (quietGame(x)){ delete all[x.id]; return; } const r = all[x.id]; if (!r || (x.updated || 0) > (r.updated || 0)) all[x.id] = x; }); } catch (e) {}
   // high school games only: college rules, or two teams that aren't Kansas high schools (a junior-college game kept on
   // plain quarters), stay off these pages
   return Object.values(all).filter(x => x && x.teams && x.teams.A && x.teams.H && !rulesOf(x).college && seasonOf(gameDay(x)) === SEASON
@@ -5905,7 +5918,7 @@ const howToTrack = () => `<section class="hcard hm-how" id="how"><span class="h-
       <p><b>You keep stats on both teams, not just yours.</b> One person tracks the whole game, every play by either side, and that one game gives both schools their box score, their team stats and their season numbers.</p>
       <ol class="hm-steps">
         <li><b>Sign in.</b> Open the Game Tracker and sign in with Google, so your games follow you to every device and go live.</li>
-        <li><b>Start the game.</b> New game: both schools, Boys or Girls, and the rosters if you have them (a number and a name on each line). Type the school’s full name, not initials: “El Dorado”, not “ELDO”. Saved schools fill in their roster.</li>
+        <li><b>Start the game.</b> New game: both schools, Boys or Girls, and the rosters if you have them (a number and a name on each line). Type the school’s full name, not initials: “El Dorado”, not “ELDO”. Saved schools fill in their roster.${quietNow() ? ' Through January 3, a new game starts private. For a real game, check <b>Make this game public</b>, or tap <b>Share</b> later.' : ''}</li>
         <li><b>Log every play by both teams,</b> typing shorthand or tapping the number keys. The score, team fouls and the bonus, timeouts, the possession arrow and every stat build themselves.</li>
         <li><b>Finish.</b> End each quarter as it happens (eoq, or the button under the entry box). When the 4th quarter ends with a winner, the game goes Final on every scoreboard. A tie goes to overtime on its own.</li></ol>
       <div class="h-short"><h3 class="h-sub">Shorthand</h3>
