@@ -2507,6 +2507,9 @@ function closeDialog(){
   if (d.hasAttribute('open')){ if (typeof d.close === 'function' && !d.classList.contains('fallback')) d.close(); else d.removeAttribute('open'); }
   d.classList.remove('fallback'); ui.dlg = null;
 }
+// A made-up or practice game (Chuck, 2026-12-30): off the scoreboards and out of the stats, at the final too. finalLive says it already had its turn.
+const privateBox = () => '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font:500 14px/1.3 var(--sans)"><input type="checkbox" id="s-private"> Keep this game private</label>';
+const startsAs = () => $('#s-private') && $('#s-private').checked ? {share:false, finalLive:true} : {share:true};
 function dlgSetup(isNew){
   const src = isNew ? {teams:{A:{name:'', mascot:'', abbr:'', color:'#1F4E9C', roster:{}, rec:''}, H:{name:'', mascot:'', abbr:'', color:'#B0151B', roster:{}, rec:''}}, set:{sex:g && !g.sample ? rulesOf(g).sex : 'b', fmt:g && !g.sample ? rulesOf(g).fmt : 'q', per:g && !g.sample ? rulesOf(g).per : 8, ot:g && !g.sample ? rulesOf(g).ot : 4}} : g;
   const ru = rulesOf(src);
@@ -2528,7 +2531,7 @@ function dlgSetup(isNew){
       <div class="fld"><label class="eyebrow" for="s-per">Minutes per period</label><input class="inp" id="s-per" inputmode="numeric" value="${ru.per}"></div>
       <div class="fld"><label class="eyebrow" for="s-ot">Overtime, minutes</label><input class="inp" id="s-ot" inputmode="numeric" value="${ru.ot}"></div>
       <div class="fld"><label class="eyebrow" for="s-date">Game date</label><input class="inp" type="date" id="s-date" value="${isNew ? ymd(new Date()) : ymd(gameDay(g))}"></div></div>
-      <p class="hint" id="s-rulehint">${ruleHint(ru.fmt)}</p></div></div>
+      <p class="hint" id="s-rulehint">${ruleHint(ru.fmt)}</p>${isNew ? privateBox() : ''}</div></div>
     <div class="dlg-ft"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-save-setup="${isNew ? 1 : 0}">${isNew ? 'Start game' : 'Save'}</button></div>`;
 }
 const ruleHint = fmt => fmt === 'wc'
@@ -2554,7 +2557,7 @@ function saveSetup(isNew){
   const keptA = rememberTeam(teams.A, Date.now(), set.sex), keptH = rememberTeam(teams.H, Date.now(), set.sex);
   if (keptA || keptH) syncTeams();
   const date = /^\d{4}-\d\d-\d\d$/.test(v('s-date')) ? v('s-date') : ymd(new Date());
-  if (isNew){ g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set, plays:[], share:true, clk:{s:set.per * 60, run:false, at:0}}; resetUi(); }   // live from the start (Chuck, 2026-12-15)
+  if (isNew){ g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set, plays:[], ...startsAs(), clk:{s:set.per * 60, run:false, at:0}}; resetUi(); }   // live from the start (Chuck, 2026-12-15)
   else { if (!g.plays.length && set.per !== rulesOf(g).per) g.clk = {s:set.per * 60, run:false, at:0}; Object.assign(g, {teams, set, date}); }
   const fixed = isNew ? [] : ['A', 'H'].flatMap(k => rosterFix(teams[k].name, set.sex, teams[k].roster, g.id));
   save(); closeDialog(); refresh(); toast(isNew ? 'Game started' : fixed.length ? `Setup saved · names updated in ${plural2(new Set(fixed).size, 'other game')}` : 'Setup saved');
@@ -2588,7 +2591,7 @@ function dlgBox(x){
     <div class="grp">${sexSeg(ru.sex)}</div>${teamRow('A', 'Visitors')}${teamRow('H', 'Home')}
     <div class="grp"><h3>Game</h3><div class="row">
       <div class="fld"><span class="eyebrow">Periods</span><div class="seg" id="s-fmt">${[['q', 'Four quarters'], ['h', 'Two halves'], ['wc', 'Women’s college']].map(([m, l]) => `<button type="button" data-fmt="${m}" data-nohint="1" aria-pressed="${ru.fmt === m}">${l}</button>`).join('')}</div></div>
-      <div class="fld"><label class="eyebrow" for="s-date">Game date</label><input class="inp" type="date" id="s-date" value="${esc(src.date || ymd(new Date()))}"></div></div></div></div>
+      <div class="fld"><label class="eyebrow" for="s-date">Game date</label><input class="inp" type="date" id="s-date" value="${esc(src.date || ymd(new Date()))}"></div></div>${x ? '' : privateBox()}</div></div>
     <div class="dlg-ft"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-save-box="${x ? x.id : ''}">Save box score</button></div>`;
 }
 // Each player's line to numbers. Pairs (5-11) are FG, 3P, FT in that order (one pair alone is FT, two are FG and FT);
@@ -2652,7 +2655,7 @@ function saveBox(id){
   const keptA = rememberTeam({...teams.A, roster:{}}, Date.now(), pickedSex()), keptH = rememberTeam({...teams.H, roster:{}}, Date.now(), pickedSex());
   if (keptA || keptH) syncTeams();
   if (id && db.games[id]){ g = db.games[id]; ['A', 'H'].forEach(k => { if (g.teams[k].starters) teams[k].starters = g.teams[k].starters; }); Object.assign(g, {teams, date, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, box}); }
-  else { g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, plays:[], box, share:true, clk:{s:0, run:false, at:0}}; }
+  else { g = {id:'g' + Date.now().toString(36), created:Date.now(), date, teams, set:{sex:fmt === 'wc' ? 'g' : pickedSex(), fmt, per:FORMATS[fmt].per, ot:FORMATS[fmt].ot}, plays:[], box, ...startsAs(), clk:{s:0, run:false, at:0}}; }
   resetUi(); save(); closeDialog(); refresh(); toast(id ? 'Box score saved' : 'Game entered from the box score');
 }
 function dlgShare(){
